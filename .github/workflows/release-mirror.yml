@@ -5,7 +5,8 @@ name: Mirror release
 # published version into a GitHub Release here, with the same assets, after
 # verifying them: every tarball against the version-scoped SHA256SUMS, and
 # that manifest against its cosign signature with the signing workflow's
-# identity pinned (the same check docs/verifying-releases.md shows). It runs
+# identity pinned and its minisign signature with the release key (the same
+# checks docs/verifying-releases.md shows). It runs
 # with this repository's own token and uploads nothing it could not verify.
 # Release notes come from CHANGELOG.md; a version whose heading still says
 # "unreleased" is skipped until the notes and the date are written.
@@ -54,6 +55,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the release is tagged at its own version's commit
 
       - name: Resolve the version
         id: v
@@ -88,7 +91,7 @@ jobs:
         uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
 
       # Pinned and checked against the Go module checksum database; verifies
-      # the minisign signature on the Camy.app zip (1.0.3 on).
+      # the minisign signatures on the manifest and the Camy.app zip (1.0.3 on).
       - name: Install minisign
         run: |
           set -euo pipefail
@@ -114,6 +117,8 @@ jobs:
             --certificate-oidc-issuer https://token.actions.githubusercontent.com \
             --certificate-identity-regexp "$SIGNER" \
             "SHA256SUMS-$V"
+          minisign -Vm "SHA256SUMS-$V" -x "SHA256SUMS-$V.minisig" -P "$MINISIGN_PUB" \
+            || { echo "::error::SHA256SUMS-$V is not signed by the release key"; exit 1; }
           # Every file that lands on the GitHub Release is checked against the
           # cosign-verified manifest: the tarballs and their SBOMs by hash here.
           check() {
@@ -187,9 +192,13 @@ jobs:
           awk -v v="$V" '/^## / { if (on) exit; on = ($2 == v); next } on { print }' CHANGELOG.md \
             | sed -e '1{/^$/d;}' > notes.md
           [ -s notes.md ] || { echo "::error::empty CHANGELOG.md section for $V"; exit 1; }
-          printf '\n---\n\nEvery asset was downloaded from the release channel and verified before upload: checksums against `SHA256SUMS-%s`, that manifest against its cosign signature, and, where published, each tarball and the Camy.app zip against the SLSA provenance `camy_%s.intoto.jsonl`. See docs/verifying-releases.md.\n' "$V" "$V" >> notes.md
+          printf '\n---\n\nEvery asset was downloaded from the release channel and verified before upload: checksums against `SHA256SUMS-%s`, that manifest against its cosign and minisign signatures, and, where published, each tarball and the Camy.app zip against the SLSA provenance `camy_%s.intoto.jsonl`. See docs/verifying-releases.md.\n' "$V" "$V" >> notes.md
           cat notes.md
 
+      # "Latest" is what the releases page and the API hand out, so only the
+      # version the channel publishes now may take it; an older version
+      # mirrored late must not. Its tag goes on the newest commit at which it
+      # was still the newest version in CHANGELOG.md, not on today's main.
       - name: Create the GitHub Release
         if: steps.v.outputs.skip == 'false' && steps.v.outputs.npm_only != 'true'
         env:
@@ -197,7 +206,16 @@ jobs:
           V: ${{ steps.v.outputs.version }}
         run: |
           set -euo pipefail
-          gh release create "v$V" --target "$GITHUB_SHA" --title "v$V" --notes-file notes.md --latest assets/*
+          current=$(curl -fsSL --retry 3 --proto '=https' --tlsv1.2 "$CHANNEL/VERSION" | tr -cd '0-9A-Za-z.-')
+          latest=false
+          [ "$V" = "$current" ] && latest=true
+          target=""
+          for c in $(git rev-list --first-parent "$GITHUB_SHA"); do
+            newest=$(git show "$c:CHANGELOG.md" 2>/dev/null | awk '/^## [0-9]/ { print $2; exit }' || true)
+            if [ "$newest" = "$V" ]; then target=$c; break; fi
+          done
+          [ -n "$target" ] || { echo "::error::no commit has $V as the newest version in CHANGELOG.md"; exit 1; }
+          gh release create "v$V" --target "$target" --title "v$V" --notes-file notes.md --latest="$latest" assets/*
           echo "::notice::released v$V with $(ls assets | wc -l) assets"
 
   # The npm packages: an @camy/cli launcher plus one platform package per os/arch

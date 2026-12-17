@@ -175,9 +175,9 @@ What holds when it is on:
 - **Writes and commands ask.** Writing a file always raises an approval card describing what was proposed. Running a command raises one too, with two exceptions the CLI decides for itself: a command you pre-granted with `camy local trust`, and a command the server marks as a pure read that the CLI independently re-verifies to be read-only and confined to the project root (`ls`, `git status`, `grep` and similar). That one runs without asking, and is announced as `auto-approved — read-only`.
 - **One path boundary.** Every path — a read target, a command's working directory, a write target — goes through the same check: it must resolve inside the project root, and a symlink pointing outside is refused even when the path itself looked fine.
 - **A secret-path denylist.** Paths that look like credentials are refused whether or not they sit inside the project: `.ssh`, `.aws`, `.gnupg`, `.kube`, `.docker`, `secrets`, `credentials` and `certs` directories, `.env` files, `.netrc`, `.npmrc`, `.git-credentials`, `.pem` and other key extensions, private-key filenames, macOS keychains, browser cookie and password stores, and camy's own state directory. `.env.example` and `.pub` files are exempt, and an ordinary source file whose name merely contains the word "secret" — `src/credentials.ts`, `docs/secrets.md` — is not blocked.
-- **Output hygiene.** Two specific secret shapes — an AWS secret-key assignment and a `-----BEGIN … KEY-----` block — are replaced line-by-line before file contents, search matches, or command output reach the model. This is a narrow net over obvious key blobs, not a general secret scanner; the path denylist above is the real boundary.
+- **Output hygiene.** AWS secret keys, private-key blocks, and tokens and passwords inside a line are masked before file contents, search matches, or command output reach the model. This is a narrow net over known shapes, not a general secret scanner; the path denylist above is the real boundary.
 - **A destructive floor that approvals cannot override.** `sudo`, `rm -rf` against a root-ish or unprovable target, `mkfs` and `diskutil erase`, `chmod -R 777` on a root-ish target, `git push --force`, the macOS keychain, Gatekeeper and SIP tools, interpreter flags that run inline code, and `curl … | sh` pipelines are all refused. The floor is checked when the command is proposed, again immediately before it runs, and once more if you try to save a standing grant — a destructive command can never become an "always allow".
-- **Commands run without a shell.** The child process gets an allowlisted environment (`PATH`, `HOME`, `LANG`, `TERM`, `TMPDIR`, `SHELL`) and never inherits your API key. Output is capped per stream, the default timeout is 30 seconds with a 300-second ceiling, and a timeout kills the whole process group.
+- **Commands run without a shell.** The child process gets an allowlisted environment (`PATH`, `HOME`, `LANG`, `TERM`, `TMPDIR`, `SHELL`) and never inherits your API key. Output is capped per stream, the default timeout is 2 minutes with a 30-minute ceiling, and a timeout kills the whole process group.
 - **Nothing executes on the server's word alone.** A write or command request is refused as unapproved unless it correlates to an approval this CLI process itself witnessed. A backend that skipped the approval gets a refusal, not a slower path to the same result.
 
 Standing grants are explicit and narrow, via
@@ -229,10 +229,10 @@ release channel, then a SHA-256 of the tarball compared against the line in
 checksum installs nothing; the installer additionally refuses a `SHA256SUMS`
 that carries two disagreeing lines for the same file.
 
-The installer fetches the release's signed manifest and, where `minisign`
-is installed, verifies its signature with the public key built into the
-script before trusting a checksum; without minisign it says so and installs
-on TLS plus checksum. From 1.0.1, `camy update` verifies the same signature
+The installer fetches the release's signed manifest and verifies its
+`minisign` signature with the public key built into the script before
+trusting a checksum. Without a signature it can verify it installs nothing,
+unless you set `CAMY_REQUIRE_SIGNATURE=0`. From 1.0.1, `camy update` verifies the same signature
 with a key built into the binary, and refuses to install anything the
 release key did not sign.
 [Verifying releases](docs/verifying-releases.md) has the `cosign verify-blob`

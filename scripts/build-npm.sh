@@ -1,27 +1,25 @@
 #!/bin/sh
 # scripts/build-npm.sh — assemble the npm packages for one released version
-# from the release channel's tarballs, verified against the version-scoped
-# SHA256SUMS. Produces npm/out/<package>/ directories ready for `npm publish`.
+# from its verified tarballs. Produces npm/out/<package>/ directories ready
+# for `npm publish`.
 #
-#   sh scripts/build-npm.sh <version> [assets-dir]
+#   sh scripts/build-npm.sh <version> <assets-dir>
 #
-# With no assets-dir the tarballs and manifest are downloaded from
-# https://dl.camy.sh/stable/. Nothing is fetched at install time by the
-# packages themselves; the binary is inside each platform package.
+# assets-dir holds the release's files with their signatures already checked:
+# release-mirror.yml passes the ones it verified, and a build by hand takes
+# the GitHub Release's (gh release download v<version> -R trycamy/cli -D <dir>).
+# This script checks only that each tarball matches the manifest beside it, so
+# it downloads nothing itself: an unverified download would carry its own
+# matching manifest. The packages fetch nothing at install time either; the
+# binary is inside each platform package.
 set -eu
-V="${1:?usage: build-npm.sh <version> [assets-dir]}"
-ASSETS="${2:-}"
-CHANNEL="https://dl.camy.sh/stable"
+V="${1:?usage: build-npm.sh <version> <assets-dir>}"
+ASSETS="${2:?usage: build-npm.sh <version> <assets-dir> (the folder of release files whose signatures were verified)}"
+[ -f "$ASSETS/SHA256SUMS-$V" ] || { echo "no SHA256SUMS-$V in $ASSETS" >&2; exit 1; }
 ROOT="$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)"
 OUT="$ROOT/npm/out"
 WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT
 
-if [ -z "$ASSETS" ]; then
-  ASSETS="$WORK/assets"; mkdir -p "$ASSETS"
-  for f in "SHA256SUMS-$V" camy_${V}_darwin_arm64.tar.gz camy_${V}_darwin_amd64.tar.gz camy_${V}_linux_arm64.tar.gz camy_${V}_linux_amd64.tar.gz; do
-    curl -fsSL --retry 3 --proto '=https' --tlsv1.2 -o "$ASSETS/$f" "$CHANNEL/$f"
-  done
-fi
 sum() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1; else shasum -a 256 "$1" | cut -d' ' -f1; fi; }
 # LICENSE.md links to sibling files by relative path; inside a package they
 # do not exist, so point them at the repository.
