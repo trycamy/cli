@@ -103,12 +103,12 @@ script.
 With `--web` the id is still checked against your job list, so a ref
 under 4 characters or one matching several jobs fails in the terminal. An
 id that matches no job is not caught, and the Activity page opens anyway.
-A short id costs one list call; a full id skips the network.
+A short id costs about one list call for every 100 jobs you have; a full id
+skips the network.
 
 `ID` is the short id the list prints (`jb_3f2a`), a prefix of at least 4
-characters, or a full id. A short id is resolved against the job list; one
-matching more than one job is a usage error. It is matched against the
-first 100 jobs only; for a job older than that, pass the full id.
+characters, or a full id. A short id is resolved against your whole job
+list; one matching more than one job is a usage error.
 
 ### Cancelling and re-firing
 

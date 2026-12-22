@@ -92,14 +92,17 @@ Unless you've set `CAMY_NO_MODIFY_PATH=1`, the script does two things.
 isn't already on `PATH`, it symlinks the binary into the first writable,
 already-on-`PATH` directory it finds among `/opt/homebrew/bin`,
 `/usr/local/bin`, and `~/bin`, so every open terminal picks up `camy`
-immediately. If none of those is writable, open a new terminal instead.
+immediately. If one of them already holds a `camy` this installer didn't
+link there, the script leaves it alone, says so, and tries the next. If it
+can't link into any of them, open a new terminal instead.
 
 **For the shells you open next.** It appends a `PATH` line to your rc file
 — `export PATH="…"` for zsh, bash, and other POSIX shells, or
 `fish_add_path …` for fish — commented, so it's easy to find and remove.
 It's added even when the directory is on `PATH` some other way, and
 skipped only when a line of the rc file that isn't commented out already
-sets `PATH` with it as `$HOME/…`.
+sets `PATH` with it, spelled as `$HOME/…`, `${HOME}/…`, `~/…` or the full
+path.
 
 The rc file is chosen from your `$SHELL`:
 
@@ -114,7 +117,7 @@ The rc file is chosen from your `$SHELL`:
 
 | Variable | Effect |
 |---|---|
-| `CAMY_VERSION` | Install this exact version instead of whatever the channel's `VERSION` file currently points at. |
+| `CAMY_VERSION` | Install this exact version instead of whatever the channel's `VERSION` file currently points at. It must be a full version, like `1.0.0`; a leading `v` is accepted. With anything else the installer says so and stops, and installs nothing. |
 | `CAMY_INSTALL_DIR` | Install to this directory instead of `~/.local/bin`. It must be an absolute path; the installer names the problem and stops otherwise. |
 | `CAMY_NO_MODIFY_PATH` | Set to `1` to skip both the `PATH` symlink and the rc-file edit. The script prints the export line for you to add yourself. |
 | `CAMY_REQUIRE_SIGNATURE` | The signature check is on by default. Set to `0` to install without `minisign`, protected by TLS and a checksum only (discouraged). |

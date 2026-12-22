@@ -9,6 +9,156 @@ change to either that is not backward compatible bumps the major version.
 Each GitHub Release on this repository carries the same notes as its section
 below, plus the signed checksums for that version.
 
+## 1.0.8 — 2026-12-23
+
+**Downloads:** `curl -fsSL https://camy.ai/cli/install.sh | sh` · `brew tap
+trycamy/tap && brew install camy` · `npm install -g @camy/cli` · Camy for Mac:
+`Camy_1.0.8_darwin.zip` among the release's assets. See
+[Installation](docs/installation.md).
+
+Commands Camy runs on your computer can now read only your project, your
+tools and system files, unless you allow more. `camy` also asks before it
+uses a project's instructions file, before the first `aws`, `gh` or `gcloud`
+read in a chat, and again when a trusted command's files change. It marks a
+reply read once `camy` has shown it, and shows dots as you type a private
+number in the full-screen app.
+
+**Compatibility**
+
+- A command Camy runs can now read only your project and the git repository
+  it is in, temp and cache folders, your installed tools and system files
+  (was: it could read almost any file you can). This is on by default on
+  macOS, and on Linux where bubblewrap works; `camy --version` says whether
+  it is on. Reading anything else, such as a file in `~/Downloads` or another
+  project, fails with `Operation not permitted` on macOS; on Linux the file
+  looks missing. To allow it for one command, approve the card in `camy` if
+  Camy offers one. To allow it until camy exits, start camy with
+  `--allow-read PATH`. A tool's saved sign-in, such as `~/.aws`, opens for a
+  command line that runs that tool or one that works with it, not for a
+  script that calls the tool; a card can offer it then. `--sandbox observe`
+  turns off these limits and the write limits. See
+  [What a command can read](docs/local-bridge.md#what-a-command-can-read).
+- camy now asks before it sends a project's `AGENTS.md` or `CLAUDE.md` to
+  Camy, and asks again when the file changes (was: sent with every chat,
+  with a one-line notice). Your answer is kept for the project. With nobody
+  to ask, as in CI or with `--no-input`, a file you haven't said yes to is
+  left out and the command goes on; add `--project-instructions` or
+  `CAMY_PROJECT_INSTRUCTIONS=1` to use it for that run without asking. See
+  [Project instructions](docs/local-bridge.md#project-instructions).
+- The first `aws`, `gh` or `gcloud` command that only reads now draws an
+  approval card in each chat, unless a grant of yours covers the command. A
+  yes in camy covers that tool's reads for the rest of the chat, up to 30
+  days (was: these ran without asking). With `--no-input`, or with no
+  terminal, the turn stops with exit 4, as it does for any approval. See
+  [What the agent can touch](docs/local-bridge.md#what-the-agent-can-touch).
+- An exact or `--prefix` "always allow" grant now holds only in its folder,
+  and only while the files that decide what the command runs stay the same,
+  such as `package.json` for `npm test`. When one changes, a card names the
+  file. Each grant you already have counts for the project's top folder and
+  asks once more there after you update; a yes keeps it. For another folder,
+  press `a` there. Where camy can't tell which files decide, as with some
+  `make`, `ruby`, `perl` and `node` commands, there is no "always": the
+  command asks every time, and `camy local trust add` exits 2. See
+  [Trust](docs/local-bridge.md#trust).
+- A command that Camy starts in the background now always draws an approval
+  card, a trusted or read-only one included. This shows with
+  `--sandbox observe` or `off`, and on a computer that can't enforce the
+  sandbox; under `enforce` such a command was already refused.
+- In the full-screen app, an approval card too tall to fit above the prompt
+  now scrolls in place; the wheel, Shift+↓ and PgDn read on (was: the card
+  did not all fit on screen). On such a card for a command that runs on
+  your computer, `y` and `a` are taken only once the last line of the
+  command has been on screen; `N` and Esc work at any time. See
+  [The approval card](docs/approvals.md#the-approval-card).
+- A command running in the sandbox can no longer write to the project's
+  `.git/hooks` or change macOS preferences. A command that installs a hook
+  there now fails with `Operation not permitted` (macOS) or
+  `Read-only file system` (Linux). When Camy offers to run it outside the
+  sandbox, you can approve that, or run it yourself. See [The boundary, and
+  the sandbox](docs/local-bridge.md#the-boundary-and-the-sandbox).
+- `camy jobs show`, `camy jobs cancel` and `camy jobs run-now` now look
+  through all your jobs for a short id (was: only your first 100; a job
+  further down was not found), and exit 2 with `matches N jobs` when it fits
+  more than one (was: when one of them was past your first 100 jobs, the
+  command acted on the other). Pass more of the id, or the full id. See
+  [One job in detail](docs/automation.md#one-job-in-detail).
+- `camy doctor` no longer shows your key as rejected, or tells you to sign
+  in again, after a server error or a rate limit. For a server error the
+  `api` row fails with camy.ai's own message and the `auth` row reads
+  `not checked — needs the api`; in `--json` the `auth` row then has `ok`
+  true with `note` set, so read the `api` row too. A rate limit is a
+  warning and exits 0 (was 1). See
+  [Start with `camy doctor`](docs/troubleshooting.md#start-with-camy-doctor).
+- `camy approvals answer` now exits 2, sending nothing, for a question that
+  asks for a private number, because the answer would stay in your shell
+  history. Use `camy chat attach`, which asks with your typing hidden.
+- `camy update` and `camy uninstall` now exit 2 for a camy that pip, pipx or
+  uv installed, and print that tool's own command; the update note names
+  that command too (was: camy treated such an install as its own).
+- An `--api-url` inside an alias now counts as a setting, not as something
+  you typed. If you use such an alias with a key that was never tied to an
+  address, such as one from `CAMY_API_KEY`, the command exits 2; type
+  `--api-url` on the command itself instead. See
+  [Aliases](docs/configuration.md#aliases).
+
+**New**
+
+- `--allow-read PATH`, which you can repeat, lets commands Camy runs also
+  read a file or folder outside your project until camy exits.
+  `CAMY_LOCAL_ALLOW_READ` does the same, with colons between paths. Neither
+  opens your whole home folder, a sign-in folder such as `~/.ssh`, or a path
+  that isn't there: the flag exits 2, and the variable skips that entry. See
+  [What a command can read](docs/local-bridge.md#what-a-command-can-read).
+- A reply you read in `camy` is now marked read, so your phone no longer
+  alerts you for it. While it is open, `camy` (the full-screen app, and with
+  `--inline` or `--accessible`) tells camy.ai that it is open, which chat a
+  reply is being shown in, and how long ago you last typed or scrolled; it
+  marks each reply read once it is shown. A one-shot `camy chat "…"`,
+  `--temp` included, sends none of this. See
+  [The full-screen app](docs/chat.md#the-full-screen-app).
+- When Camy asks for a private number, such as a passport number, the
+  full-screen app now draws a dot for each character you type, says the
+  typing is hidden, and shows `hidden` in the answered card. See
+  [The approval card](docs/approvals.md#the-approval-card).
+
+**Improvements**
+
+- `camy crisis` now prints its lines within about 10 seconds even when the
+  system keychain does not answer, such as a locked keychain or an access
+  prompt nobody answers (was: it printed nothing until the keychain
+  answered).
+- A chart that compares several series, such as stacked bars, grouped bars
+  or several lines, now shows every series' numbers, each on its own line of
+  bars and in its own table column (was: every figure drawn as 0).
+- `camy inbox show` no longer shows the opening lines of an email as if they
+  were Camy's summary of it. When Camy has no summary of its own, the summary
+  line is left out.
+- Some commands Camy refused by mistake now draw an approval card, such as
+  `python3 -m pytest -c pytest.ini` and `node server.js -p 3000`, where the
+  flag belongs to the script.
+- A background command no longer loses part of its output while Camy reads a
+  long log, and a finished one is no longer shown as still running.
+- The install script now stops when `CAMY_VERSION` is not a version such as
+  `1.0.7` (a leading `v` is fine), ends when you press Ctrl-C, leaves a
+  `camy` it did not link in `/opt/homebrew/bin`, `/usr/local/bin` or `~/bin`
+  where it is and names it (was: replaced it with a link), and no longer
+  adds a second `PATH` line beside one that spells the folder another way.
+  See [The one-line installer](docs/installation.md#the-one-line-installer).
+- `camy connectors review` now prints each changed tool's own description
+  under it, so you can read it before you approve. See
+  [Review what changed](docs/connectors.md#review-what-changed).
+- The card line `this file runs on its own — read every line` now also shows
+  on writes to shell startup files, sign-in and scheduled items, editor
+  tasks, build and CI files, and agent settings.
+
+**Security**
+
+- Hardens which commands Camy may run on your computer without asking and
+  which it refuses, what a sandboxed command may read and write, how a linked
+  computer applies your rules, and what approval cards and reply drafts
+  show; more secrets are masked. A few commands that ran on their own now ask
+  first. Updating is recommended.
+
 ## 1.0.7 — 2026-11-27
 
 **Downloads:** `curl -fsSL https://camy.ai/cli/install.sh | sh` · `brew tap

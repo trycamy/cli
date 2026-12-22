@@ -57,7 +57,13 @@ answers for you:
   auto-answering; the CLI then answers the card and notes
   `auto-approved — read-only — ran without asking` in the transcript.
   Otherwise you get an ordinary card, even for `ls`. Either way it runs on
-  the CLI's own verdict, never on the server's say-so alone.
+  the CLI's own verdict, never on the server's say-so alone. A read through
+  `aws`, `gh`, or `gcloud` uses your own cloud sign-in, so the first one by
+  each tool in a chat draws a card. A yes covers every command of that tool
+  that only reads, in that chat, for up to 30 days.
+
+Neither case covers a command that starts in the background: it draws a card
+every time.
 
 A command that runs without asking at a terminal also runs without asking
 under `--no-input` and with no terminal attached, instead of stopping the
@@ -191,9 +197,11 @@ invocation.
 |---|---|---|
 | `--no-local` | `CAMY_NO_LOCAL=1` | Disables the bridge entirely for this session. No read tools, no write tools — the agent cannot touch this machine at all. |
 | `--read-only` | `CAMY_LOCAL_READONLY=1` | Keeps the read tools; turns off `run_command`, `write_file`, and `edit_file`, and the background-job tools with them, for this session. |
-| `--sandbox off\|observe\|enforce` | `CAMY_LOCAL_SANDBOX` | How `run_command` is confined by the operating system, this session only. `observe` runs commands unconfined and reports that; `enforce` lets a command write only inside the project root, a temp directory, and your user cache directory, through Seatbelt on macOS and bubblewrap on Linux, and refuses to run a command on a machine that can't sandbox it. Left unset, it is `observe` until 6 October 2026 (00:00 UTC) and `enforce` from then on wherever the OS can fully enforce it, as the flag's own help text says; see [The boundary, and the sandbox](#the-boundary-and-the-sandbox). `camy --version` prints the posture on stderr, and `camy --version --json` carries it as `local_sandbox`. |
+| `--sandbox off\|observe\|enforce` | `CAMY_LOCAL_SANDBOX` | How `run_command` is confined by the operating system, this session only. `observe` runs commands unconfined and reports that; `enforce` lets a command write only inside the project root, a temp directory, and your user cache directory, and read only the project, your installed tools, and system files, through Seatbelt on macOS and bubblewrap on Linux, and refuses to run a command on a machine that can't sandbox it. Left unset, it is `enforce` wherever the OS can fully enforce it and `observe` elsewhere; see [The boundary, and the sandbox](#the-boundary-and-the-sandbox). `camy --version` prints the posture on stderr, and `camy --version --json` carries it as `local_sandbox`. |
+| `--allow-read PATH` | `CAMY_LOCAL_ALLOW_READ` | Lets commands also read this file or folder, until camy exits. Repeat the flag for more; the variable takes a list separated by colons. See [What a command can read](#what-a-command-can-read). |
 | `--cloud` | `CAMY_CLOUD=1` | Defaults a plain turn to your workspace instead of this machine. Does **not** turn the bridge off — the tools stay available to the agent if it reaches for them — but it does stop `AGENTS.md`/`CLAUDE.md` discovery (see [Project instructions](#project-instructions)). |
 | `--no-project-instructions` | `CAMY_NO_PROJECT_INSTRUCTIONS=1` | Skips `AGENTS.md`/`CLAUDE.md` discovery, independent of `--cloud`. |
+| `--project-instructions` | `CAMY_PROJECT_INSTRUCTIONS=1` | Uses the project's `AGENTS.md`/`CLAUDE.md` without asking, for this run only. `--no-project-instructions` wins over it. |
 
 Either form works:
 
@@ -210,17 +218,17 @@ registered.
 
 ## Trust
 
-Trust grants are the only bridge setting that outlives an invocation.
-`camy local trust` manages this project's auto-run grants; see
-[camy local](reference/camy_local.md) and
-[camy local trust](reference/camy_local_trust.md) for the full flag
-reference.
+Three bridge settings outlive an invocation: trust grants, your answer about
+the project's [instructions file](#project-instructions), and a chat's yes to
+`aws`, `gh` or `gcloud` reads. `camy local trust` manages this project's
+auto-run grants; see [camy local](reference/camy_local.md) and [camy local
+trust](reference/camy_local_trust.md) for the full flag reference.
 
 | Command | Purpose |
 |---|---|
-| [`camy local trust list [--json]`](reference/camy_local_trust_list.md) | Show this project's trusted commands and paths |
+| [`camy local trust list [--json]`](reference/camy_local_trust_list.md) | Show this project's trusted commands and paths, and the instructions file you said yes to |
 | [`camy local trust add [--prefix] -- COMMAND [ARGS...]`](reference/camy_local_trust_add.md) | Trust an exact command, or every command starting with it |
-| [`camy local trust remove -- COMMAND [ARGS...]`](reference/camy_local_trust_remove.md) | Revoke a trusted command |
+| [`camy local trust remove -- COMMAND [ARGS...]`](reference/camy_local_trust_remove.md) | Revoke a trusted command, or, given `AGENTS.md` or `CLAUDE.md`, forget your answer about that file |
 | [`camy local trust add-path PATH`](reference/camy_local_trust_add-path.md) | Reserve a `write_file` target path for a future write carve-out |
 | [`camy local trust remove-path PATH`](reference/camy_local_trust_remove-path.md) | Revoke a reserved path |
 
@@ -232,9 +240,10 @@ Bare `camy local` and `camy local trust` print help and do nothing else.
 camy local trust add -- npm test
 ```
 
-When the agent proposes exactly the command you trusted, and the server has
-marked the turn eligible for auto-answering, the CLI answers its own
-approval card — no keystroke needed. The server withholds that eligibility
+When the agent proposes exactly the command you trusted, in the folder you
+trusted it for and not in the background, and the server has marked the turn
+eligible for auto-answering, the CLI answers its own approval card — no
+keystroke needed. The server withholds that eligibility
 on a turn whose content it does not fully trust, in which case even a
 trusted command draws a card.
 
@@ -242,8 +251,16 @@ The server still mints the approval every time. Trust only decides whether
 the CLI answers it itself instead of waiting on you; the round trip is never
 skipped, only the keystroke.
 
+A grant is also tied to the files that decide what its command does, such as
+`package.json` for `npm test` or the `Makefile` for `make`. When one of them
+changes or goes away, or a new one appears, camy asks again. The card names
+a file that changed, and a `y` to it trusts the command again; a grant for
+commands of the same shape needs `a` again. Your source and test files are
+not tied. `camy local trust add` and `camy local trust list` name the files a
+grant is tied to, the first few when there are many; `--json` lists them all.
+
 **What `a` records.** Pressing `a` on a `run_command` card grants that exact
-command, never a prefix, in this project, and it appears in
+command, never a prefix, in the folder it ran in, and it appears in
 `camy local trust list` alongside the grants you added by hand. camy saves
 it once camy.ai accepts the approval; an approval camy.ai refuses saves no
 grant. Beside it, `a` records a family grant for commands of the same
@@ -268,12 +285,14 @@ camy local trust list --json
   "commands": [
     {
       "argv": ["npm", "run", "build"],
+      "files": ["package.json"],
       "granted_at": "2026-09-25T14:02:11Z",
       "kind": "exact"
     },
     {
       "argv": ["npm", "run", "build"],
       "expires_at": "2026-09-26T14:02:11Z",
+      "files": ["package.json"],
       "granted_at": "2026-09-25T14:02:11Z",
       "id": "9f3a...",
       "kind": "pattern",
@@ -281,14 +300,28 @@ camy local trust list --json
       "short_id": "gr_9f3a"
     }
   ],
+  "notes": {
+    "answered_at": "2026-09-25T14:01:40Z",
+    "file": "AGENTS.md",
+    "use": true
+  },
   "paths": [],
   "root": "/Users/you/src/app"
 }
 ```
 
-The human list prints both rows the same way, as `$ npm run build`; `kind`
-tells them apart, and a family grant carries its `scope`, `expires_at`, and
-`id`.
+The human list prints both rows the same way, as
+`$ npm run build  (until package.json changes)`; `kind` tells them apart, and
+a family grant carries its `scope`, `expires_at`, and `id`.
+
+`files` lists the files a grant is tied to. `notes` is your answer about the
+project's instructions file: `use` is `true` for a yes and `false` for a no. A
+command can carry three more fields: `cwd` is the folder the grant is for,
+when that isn't the project root; `asks_again` is `true` when a file changed,
+or the grant was made before grants were tied to files, so the command draws
+a card; and `changed` lists the files that changed, went away, or are new. A
+field that doesn't apply is left out. A grant for a command whose deciding
+files camy can't tell asks every time and carries neither field.
 
 **What `--prefix` widens.**
 
@@ -298,7 +331,7 @@ camy local trust add --prefix -- npm run
 
 That trusts `npm run <anything>`. A bare binary name with no arguments —
 `camy local trust add --prefix -- npm` — is the broadest grant this surface
-can make: it auto-runs every invocation of `npm` in the project, any
+can make: it covers every invocation of `npm` at the project root, any
 arguments at all, not just the subcommand you had in mind.
 
 The CLI prints a caution line for any `--prefix` grant, and a stronger one
@@ -316,7 +349,9 @@ rules described above.
 canonicalized root path (symlinks resolved). Moving or renaming the project
 directory starts a fresh, empty set of grants for the new path — the old
 grants stay attached to the old one. Two symlinked paths to the same
-directory resolve to the same real path, so they share one set.
+directory resolve to the same real path, so they share one set. Within a
+project, an exact or `--prefix` grant covers one folder: the project root for
+`camy local trust add`, or the folder the command ran in for `a`.
 
 **How grants are recorded.** They live in a state file scoped to your
 profile, written atomically with restrictive permissions.
@@ -330,9 +365,9 @@ as trust everything.
 **How grants are revoked.** `camy local trust remove` matches the exact argv
 only; there is no shortcut for revoking a prefix grant. Retype the exact
 argv you originally granted, `--prefix` grants included. `remove` drops
-every row whose recorded argv equals the one you type. A family grant shows
-the last command you pressed `a` on for that family, so remove it by typing
-that argv; check `camy local trust list` first.
+every row whose recorded argv equals the one you type, in every folder. A
+family grant shows the last command you pressed `a` on for that family, so
+remove it by typing that argv; check `camy local trust list` first.
 
 A removal applies at once in every running camy session, including ones
 started before it. Each trust decision reads the store as it is on disk,
@@ -354,7 +389,10 @@ camy local trust add -- rm -rf /
 That exits 2, refusing to persist it. A script file's contents are invisible
 to any static check, so an invocation like `bash deploy.sh` or `python3
 manage.py migrate` can never be granted "always allow" either — it runs on
-an interactive approval every time, never silently from a stale grant.
+an interactive approval every time, never silently from a stale grant. The
+same goes for a command that passes certain `ruby`, `perl` or `node` options,
+and for any command where camy can't tell which files decide what it does.
+`camy local trust add` says so when you try.
 Running a module, as in `python3 -m unittest`, is a runner like `go test`
 and `npm test`, and can be trusted.
 
@@ -392,12 +430,13 @@ below. Within that boundary:
 
 Secrets in what the tools return are masked before they reach the agent,
 even inside a file the denylist did not refuse. A line that sets an AWS
-secret key, or the line that opens a private key (`-----BEGIN ... KEY-----`),
-is replaced whole, and a token or password inside an ordinary line, such as a password in a URL or
-a well-known API token, is replaced in place with `«redacted»`, keeping the
-rest of the line. This applies to `read_file` content (every page of it),
-`grep` match text, and the captured output of `run_command` and of
-background commands alike.
+secret key is replaced whole, and so is every line of a private key block
+(PEM or PGP), from its `-----BEGIN ... KEY-----` line to its end, or to the
+end of the text if the block never closes. A token or password inside an
+ordinary line, such as a password in a URL or a well-known API token, is
+replaced in place with `«redacted»`, keeping the rest of the line. This
+applies to `read_file` content (every page of it), `grep` match text, and
+the captured output of `run_command` and of background commands alike.
 
 ## The secret-path denylist
 
@@ -437,7 +476,9 @@ places:
   [The destructive-command guard](#the-destructive-command-guard).
 - The read-only auto-run check resolves every path-shaped argument against
   the project root and this denylist, demoting anything that escapes to an
-  ordinary approval card rather than auto-running it.
+  ordinary approval card rather than auto-running it. Under
+  `enforce`, the sandbox can still
+  [refuse the read](#what-a-command-can-read) after you approve it.
 
 ## The destructive-command guard
 
@@ -448,23 +489,27 @@ neither can a human typing "always allow" on a card. Examples of what it
 refuses:
 
 - `sudo`, in any form
-- `rm -rf` (or equivalent flag combinations) against a root-ish target —
-  `/`, `~`, `$HOME`, a bare `.` or `..`, a whole top-level home subfolder,
-  or no target at all
+- a recursive `rm` against a root-ish target, however the path is written —
+  `/`, a home folder, the current or a parent folder, a whole top-level home
+  subfolder — or with no target at all
 - `git push` in any form that force-updates a remote, and several other git
-  shapes that inject configuration or a remote helper
-- `mkfs`, `diskutil erase`, `dd of=/dev/*`
+  shapes that inject configuration, a remote helper, or a program for git to
+  run
+- `mkfs`, `dd of=/dev/*`, and `diskutil` commands that erase, delete, or
+  repartition a disk or volume
 - `chmod -R 777` against a root-ish target
 - macOS Keychain, Gatekeeper, and SIP tools (`security`, `spctl`, `csrutil`)
 - an interpreter running inline code rather than a file — `python -c`,
   `node -e`, `ruby -e`, `osascript -e`, `pwsh -Command` or
   `-EncodedCommand` (including abbreviations such as `-enc`), and similar —
   refused because this floor cannot vet arbitrary program text the way it
-  can inspect an argv
+  can inspect an argv. For python, perl, ruby, node and php, a flag that
+  belongs to the script or module, after its file name or `-m` module
+  (`python3 -m pytest -c pytest.ini`), is not inline code
 - a shell `-c` script containing a fork bomb, a pipe into a shell
   interpreter — `| sh`, `| bash`, `| /bin/bash`, and the same shapes written
-  with `|&`, whatever command produces the piped bytes — or an `rm` with
-  both a recursive-force flag and a root-ish or missing target
+  with `|&`, whatever command produces the piped bytes — or a recursive
+  `rm` with a root-ish or missing target
 - a direct read of a secret-shaped path via a plain read command (`cat
   ~/.ssh/id_rsa` and similar), even without going through `read_file`
 - a read of a Mail, Messages, cookie, or browser credential store through
@@ -504,23 +549,25 @@ container.
 `--sandbox enforce` (or `CAMY_LOCAL_SANDBOX=enforce`) adds an operating
 system boundary on top, through Seatbelt on macOS and bubblewrap (`bwrap`,
 installed system-wide) on Linux. Under `enforce` a command can write only
-inside the project root, a temp directory, and your user cache directory.
+inside the project root, a temp directory, and your user cache directory. It
+can't write to the project's `.git/hooks`. What it can read is limited too;
+see [What a command can read](#what-a-command-can-read).
 
 - On macOS the temp directory is the system's. A command can still write to
   `/dev/null`, the terminal, and its own output streams, so `cmd
   2>/dev/null` works. It cannot reach container-runtime sockets (Docker,
-  Colima), and it cannot open or script other apps. Reads and
-  network access are not confined.
+  Colima), and it cannot open or script other apps or change macOS
+  preferences. Network access is not confined.
 - On Linux each command gets its own empty `/tmp` and runtime folder
   instead of the system's. It cannot reach other local services, such as
   the container daemon, the session bus, or the ssh and gpg agents, and it
   has no network access, except when the command itself is a program that
   fetches code or packages or connects to another machine (`git`, `npm`,
   `pip`, `go`, `curl`, `ssh`, `rsync`, and the like). Every other command
-  runs offline, including a wrapper such as `sh -c "npm ci"`. Reads are not
-  confined.
+  runs offline, including a wrapper such as `sh -c "npm ci"`.
 
-`observe` leaves commands unconfined.
+`observe` leaves commands unconfined: it limits neither what they write nor
+what they read.
 
 FreeBSD has no sandbox camy can use, so there camy refuses every command
 the agent asks to run, under `observe` and `enforce` alike, and
@@ -555,13 +602,10 @@ card states it only once per connection, so the first command card you
 actually see may not carry it if an earlier one was answered for you.
 `camy --version` is the dependable place to read it.
 
-Left unset, the dial is `observe` until 6 October 2026 (00:00 UTC). From
-that date an unset dial means `enforce` on any machine that can fully
-enforce it, and on such a machine camy.ai can move an unset session to
-`enforce` sooner. The `--sandbox` flag's own help text, and the reference
-pages that list it, give the same date. Nothing camy.ai sends can move the
-dial toward `off`, and an explicit `--sandbox observe` or
-`CAMY_LOCAL_SANDBOX=observe` always stays `observe`.
+Left unset, the dial is `enforce` on any machine that can fully enforce it,
+and `observe` elsewhere. Nothing camy.ai sends can move the dial, and an
+explicit `--sandbox observe` or `CAMY_LOCAL_SANDBOX=observe` always stays
+`observe`.
 
 A value other than `off`, `observe`, or `enforce` counts as unset, never as
 `off`: the run gets the unset default, and camy says so once on stderr,
@@ -572,11 +616,12 @@ camy: --sandbox="enfroce" is not off|observe|enforce; this run uses enforce.
 ```
 
 When `enforce` stops a command, camy.ai can ask again with a card that
-loosens the sandbox for that one run: either letting it write to more
-folders, or running it outside the sandbox. The card says so in an amber
-line under the command:
+loosens the sandbox for that one run: either letting it read or write more
+files and folders, or running it outside the sandbox. The card says so in an
+amber line under the command:
 
 ```text
+the sandbox also lets it read ~/Downloads/leads.csv
 the sandbox also lets it write to ~/.npm
 runs outside the sandbox: it can change any file you can and reach any site
 ```
@@ -588,16 +633,19 @@ run it outside the sandbox? type outside to approve, anything else to refuse
 ```
 
 `outside`, in any case, approves; `y`, `a`, and an empty line refuse, and
-no `a` grant is offered. A run that only gains folders keeps the usual
-`y`/`N`/`a` prompt.
+no `a` grant is offered. A run that only gains files and folders keeps the
+usual `y`/`N`/`a` prompt.
 
-The CLI never answers such a card for you, even for a command you trusted
-or one that only reads. A widening applies only when the card you approved
-showed it: a command approved any other way, with
-`camy approvals approve --wait` or answered for you, runs inside the
-sandbox. The CLI drops any widening that names `/`, your home folder or a
-folder above it, a top-level system folder, a folder that holds the
-project, or a secret-shaped path.
+The CLI never answers such a card for you, even for a command you trusted or
+one that only reads. The extra access applies only when the card you approved
+showed it: a command approved any other way, with `camy approvals approve
+--wait` or answered for you, runs inside the sandbox. The CLI never gives extra
+write access to `/`, your home folder or a folder above it, a top-level system
+folder, a folder that holds the project, a secret-shaped path, a whole settings
+folder such as `~/.config`, or a place whose files start on their own. It never
+gives extra read access to `/`, your home folder or a folder above it, a whole
+settings folder, or a secret-shaped path other than a tool's saved sign-in,
+such as `~/.aws`.
 
 A command can also be started in the background: it keeps running after
 the turn that started it ends, and the approval card says so before you
@@ -609,21 +657,106 @@ The child process does get a trimmed environment. Only `PATH`, `HOME`,
 `LANG`, `TERM`, `TMPDIR`, and `SHELL` are passed through, so camy's own
 credentials are never visible to a command it runs.
 
+### What a command can read
+
+Under `enforce`, a command can read:
+
+- the project, and the whole git repository it is part of, unless that
+  repository is your home folder
+- temp and cache folders (on Linux, `/tmp` starts empty for each command)
+- installed tools and the folders they keep in your home folder, such as
+  `~/.nvm` and `~/.cargo`
+- system files, such as those in `/usr` and `/etc`
+- your git settings, and settings files that tools look for in the folders
+  above the project, such as `package.json`
+- the external drive the project is on, if it is on one
+
+It can't read the rest of your home folder, such as `~/Documents`,
+`~/Downloads`, and your other projects there, or your other drives.
+
+A `.env` file in the project is part of the project: camy refuses a command
+that plainly reads one, such as `cat .env`, but a program you approve can
+open it.
+
+A refused read looks different on each system:
+
+- On macOS the command's error says `Operation not permitted`. The command
+  can still tell that the file is there.
+- On Linux the file looks missing, and the error says
+  `No such file or directory`. A sign-in inside a tool's folder, such as
+  `~/.cargo/credentials.toml`, is there but can't be read. A command may
+  carry on without the file, and then no card appears; use `--allow-read`
+  for that path.
+
+There are two ways to let a command read more. For one command, approve the
+[card that says so](#the-boundary-and-the-sandbox), which camy.ai can send
+when a command fails on a refused read and names the file. A card never
+offers a `.env` file or your whole home folder. Until camy exits, name the
+file or folder when you start `camy`:
+
+```bash
+camy --allow-read ~/Downloads/leads.csv --allow-read ../shared
+CAMY_LOCAL_ALLOW_READ=~/Downloads/leads.csv:~/code/shared camy
+```
+
+The flag replaces the variable; the two don't add up. Both open a path for
+reading only, and only to commands: `read_file`, `list_dir`, and `grep` stay
+inside the project root. Neither opens your home folder or a folder above
+it, a whole settings folder such as `~/.config`, a path that isn't there, or
+a sign-in or key you name, such as `~/.ssh` or a `.env` file. Opening a
+folder opens everything in it, a `.env` file or a key included: name the one
+file you need, or check what the folder holds first. camy stops at a flag it
+can't use, with exit 2 and a message such as this one, and skips an entry in
+the variable:
+
+```text
+--allow-read can't open ~/.ssh, which holds your sign-in keys
+```
+
+A tool's saved sign-in, such as `~/.aws` for `aws` or `~/.npmrc` for `npm`,
+opens on its own only when the command runs your installed copy of that
+tool, or of one that works with it, such as `terraform` or `kubectl` for
+`~/.aws`. A project's own `gradlew` or `mvnw` counts too. While it is open,
+everything else on that command line can read it, and so can any script it
+starts. Before you approve a command that joins such a tool to a script, as
+in `aws s3 ls | python3 report.py`, check that you trust the script, or have
+Camy run the two as separate commands. The sign-in stays closed when a
+script starts the tool, as when `npm run deploy` calls `aws`, and when the
+line also loads a script or changes `PATH`, as in
+`source env.sh && aws s3 ls`; a card can offer it for that one command.
+
+`--sandbox observe` turns these limits off, and the write limits with them.
+
 ## Project instructions
 
-If an `AGENTS.md` or `CLAUDE.md` file exists at the project root, the bridge
-reads it on each chat connection and sends its content to the server as part
-of starting the chat, so the agent has your project's own instructions in
-context. A mid-session reconnect re-reads the file.
+If an `AGENTS.md` or `CLAUDE.md` file exists at the project root, camy asks
+before using it. If you say yes, it sends the file's content to the server as
+part of starting the chat, so the agent has your project's own instructions
+in context. Only `y` or `yes` uses the file; `v` shows it to you first. The
+full-screen app asks when you send your first message; `camy chat` and
+`camy --accessible` ask before they connect.
 
-Your own standing instructions come along too: a `~/.camy/AGENTS.md` holds
-the conventions you want in every project, and it is sent alongside the
-project's file, each labeled as what it is. The project's file is the more
-specific of the two, and where the two disagree the agent is asked to say
-which one it followed. At the project root `AGENTS.md` is preferred and
-`CLAUDE.md` is read only when there is no `AGENTS.md`; only the root is
-checked, not subdirectories, and the files are capped at 16 KB together,
-with your personal file trimmed first.
+camy remembers your answer for this project, yes or no, and asks again when
+the file changes. After a yes, `v` then shows what changed. If the file
+changes while a chat is open, that chat keeps the text you said yes to, and
+the next run asks. To take back either answer, run
+`camy local trust remove AGENTS.md` (or `CLAUDE.md`, whichever it asked
+about); the next run asks again.
+
+Under `--no-input`, or with no terminal to ask on, camy leaves out a file you
+haven't said yes to, says so on stderr, and the chat goes on. `camy chat
+attach` and `camy approvals approve --wait` never ask: they use a yes you
+already gave. `--project-instructions` uses the file without asking, for that
+run only.
+
+Your own standing instructions come along too, without a question: a
+`~/.camy/AGENTS.md` holds the conventions you want in every project, and it is
+sent alongside the project's file, each labeled as what it is. The project's
+file is the more specific of the two, and where the two disagree the agent is
+asked to say which one it followed. At the project root `AGENTS.md` is
+preferred and `CLAUDE.md` is read only when there is no `AGENTS.md`; only the
+root is checked, not subdirectories, and the files are capped at 16 KB
+together, with your personal file trimmed first.
 
 camy.ai accepts an opening message of up to 64 KB. When the project's
 instructions and folder details would make it larger, camy leaves out
@@ -633,9 +766,8 @@ sign-in, and sandbox posture are never left out.
 
 Discovery fails closed rather than take a risk: a symlink — even one that
 points back inside the project — or a hard-linked file is refused rather
-than read. When a file is read, the CLI discloses it once per process, on
-stderr, naming the file; the content itself is never echoed to your
-terminal.
+than read. The file's text is shown in your terminal only when you
+answer `v`.
 
 `--no-project-instructions` turns this off on its own. `--cloud` turns it
 off too, even though the read tools stay registered, on the reasoning that a
@@ -664,9 +796,10 @@ On that connection:
   and whether the OS can enforce it). Whether it keeps copies of what a
   write replaces is reported on every session that has the write tools,
   `--cloud` included.
-- Project instructions, if discovered, are sent as part of starting the
-  chat, as data for the model to read rather than as instructions to the
-  model itself.
+- Project instructions are sent as part of starting the chat, as data for
+  the model to read rather than as instructions to the model itself: the
+  project's file once you say yes to it or pass `--project-instructions`, and
+  your own `~/.camy/AGENTS.md` if you have one.
 - Each tool call the agent wants to run arrives as a request over that
   connection; the CLI answers with the tool's result, or a decline, on the
   same connection.
@@ -678,7 +811,8 @@ On that connection:
 - The server never receives a standing credential or file access of its own.
   It can only ask, once per call, for a specific tool with specific
   arguments, and every write or command call must clear an approval, or for
-  a read-only command the CLI's own check, before the CLI will run it.
+  a read-only command the CLI's own check (and, for a cloud read, your yes in
+  that chat), before the CLI will run it.
 
 A write or command call the server sends is refused unless it matches
 something this CLI process itself witnessed being approved: your own `y`,

@@ -209,7 +209,8 @@ to the Camy it belongs to:
   is tied to no address. `camy` sends it to `https://api.camy.ai`, to a
   local address, or to the address `--api-url` or `CAMY_API_URL` names for
   that command, but not to another address set only by the `api_url`
-  setting in `config.toml` or a profile table.
+  setting in `config.toml` or a profile table, or by an `--api-url` inside
+  an [alias](#aliases).
 
 When the key and the address don't match, `camy` sends nothing and stops
 with a usage error (2) whose hint names the command that fixes it.
@@ -374,6 +375,10 @@ Global flags inside an expansion work as if you had typed them, including
 wj = "jobs --profile work"
 ```
 
+The exception is `--api-url`. Inside an alias it counts as if it were set
+in `config.toml`, which limits the keys `camy` sends there; see
+[Where your key is sent](#where-your-key-is-sent).
+
 ## Global flags
 
 These flags are accepted by every `camy` command. Some have an environment
@@ -390,7 +395,7 @@ and `--no-input` in more depth.
 | `--ids hex` | — | Print the pre-1.0.3 eight-character ids in human output instead of typed short ids. A compatibility flag; don't build new scripts on it. |
 | `-q`, `--quiet` | — | Suppress non-data stderr chrome, including the notes `camy` prints before a command starts. |
 | `-v`, `--verbose` | — | Print one line on stderr for each API request most commands make, with the method, path, status, time taken and request ID. `camy api`, file uploads and downloads, and streamed chat and terminal sessions print none. Also shows where the active API key came from. |
-| `--no-input` | — | Never prompt. A checkpoint fails closed (exit 4); any other prompt exits with a usage error (exit 2). |
+| `--no-input` | — | Never prompt. A checkpoint fails closed (exit 4); any other prompt exits with a usage error (exit 2), except that project instructions you haven't said yes to are left out and the chat goes on. |
 | `-f`, `--force` | — | Skip a destructive-operation confirmation prompt. Does not bypass the stronger, typed-word confirmation `camy auth logout --revoke` uses. |
 | `--color VALUE` | — | `auto`, `always`, or `never`. Any other word stops the command before anything is sent, with `unknown value "bogus" for --color: use auto, always or never` (exit 2). |
 | `--ground VALUE` | `CAMY_GROUND` | `dark`, `light`, or `auto`: the palette's ground. `auto`, or leaving it off, lets `camy` detect it; see [Terminal output and accessibility](terminal.md#ground-dark-or-light). |
@@ -402,9 +407,11 @@ and `--no-input` in more depth.
 | `--no-local` | `CAMY_NO_LOCAL=1` | Disable the local bridge entirely for this session. |
 | `--read-only` | `CAMY_LOCAL_READONLY=1` | Local bridge reads only — no `run_command`/`write_file` this session. |
 | `--sandbox MODE` | `CAMY_LOCAL_SANDBOX` | `off`, `observe`, or `enforce`: how the operating system confines commands the local bridge runs, for this invocation only. Left unset, or set to any other word, it is `enforce` where the OS can fully enforce it and `observe` elsewhere; see [The local bridge](local-bridge.md#the-boundary-and-the-sandbox). |
+| `--allow-read PATH` | `CAMY_LOCAL_ALLOW_READ` | Let commands the local bridge runs also read this file or folder, until camy exits. Repeat for more. A path it can't open stops the command (exit 2); see [What a command can read](local-bridge.md#what-a-command-can-read). |
 | `--cloud` | `CAMY_CLOUD=1` | Use your cloud workspace as the default, even with the local bridge live. |
 | `--inline` | `CAMY_INLINE=1` | Classic scrollback app instead of the full-screen surface. |
-| `--no-project-instructions` | `CAMY_NO_PROJECT_INSTRUCTIONS=1` | Never read this project's `AGENTS.md`/`CLAUDE.md` into a chat session. |
+| `--project-instructions` | `CAMY_PROJECT_INSTRUCTIONS=1` | Use this project's `AGENTS.md`/`CLAUDE.md` in a chat session without asking, for this invocation only. |
+| `--no-project-instructions` | `CAMY_NO_PROJECT_INSTRUCTIONS=1` | Never read this project's `AGENTS.md`/`CLAUDE.md` into a chat session. Wins over `--project-instructions`. |
 | `-h`, `--help` | — | Show help for the command. |
 
 `-V`/`--version` is accepted on the bare `camy` command only (it prints
@@ -469,6 +476,7 @@ Full detail on color, paging, hyperlinks, and inline images lives in
 | `CAMY_NO_LOCAL=1` | Disables the local capability bridge entirely for this invocation. Env equivalent of `--no-local`. |
 | `CAMY_LOCAL_READONLY=1` | Keeps the bridge's write and exec tools off; reads only. Env equivalent of `--read-only`. |
 | `CAMY_LOCAL_SANDBOX` | `off`, `observe`, or `enforce`: how the operating system confines commands the bridge runs. Env equivalent of `--sandbox`, which wins over it. |
+| `CAMY_LOCAL_ALLOW_READ` | Files and folders, separated by colons, that commands the bridge runs may also read. An entry it can't open is skipped. Env equivalent of `--allow-read`, which replaces the whole list. |
 | `CAMY_CLOUD=1` | Defaults a chat turn to your cloud workspace even with a live local bridge. Env equivalent of `--cloud`. |
 
 See [The local bridge](local-bridge.md) for what these tools can and cannot do.
@@ -483,7 +491,7 @@ See [The local bridge](local-bridge.md) for what these tools can and cannot do.
 | `CAMY_REQUIRE_SIGNATURE` | Install script only: the script won't install a release unless `minisign` is installed to check its signature. Set this to `0` to skip the check; the install is then protected by TLS and a checksum only. |
 | `CAMY_INSTALL_DIR` | Install script only: overrides the install directory (default `$HOME/.local/bin`). Must be a plain absolute path; the script stops with an error otherwise. |
 | `CAMY_NO_MODIFY_PATH=1` | Install script only: skips creating the `PATH` symlink and editing your shell rc file. |
-| `CAMY_VERSION` | Install script only: pins an exact version to install instead of fetching the channel's latest. |
+| `CAMY_VERSION` | Install script only: pins an exact version to install instead of fetching the channel's latest. The script stops, and installs nothing, when the value isn't a full version like `1.0.0`; a leading `v` is accepted. |
 | `SHELL` | Installer: selects which shell rc file to edit for the `PATH` line. `camy` also passes it through to commands the local bridge runs. |
 | `ZDOTDIR` | Install script only: when the shell is zsh, the directory holding the `.zshrc` that gets the `PATH` line (default `$HOME`). |
 | `TMPDIR` | Installer: base directory for its temporary working directory. `camy` also passes it through to commands the local bridge runs. |
@@ -498,7 +506,8 @@ See [Installation](installation.md) for the installer walkthrough and
 | Variable | Effect |
 |---|---|
 | `CAMY_INLINE=1` | Uses the classic scrollback app instead of the full-screen surface. Env equivalent of `--inline`. |
-| `CAMY_NO_PROJECT_INSTRUCTIONS=1` | Never reads this project's `AGENTS.md`/`CLAUDE.md` into a chat session. Env equivalent of `--no-project-instructions`. |
+| `CAMY_PROJECT_INSTRUCTIONS=1` | Uses this project's `AGENTS.md`/`CLAUDE.md` in a chat session without asking. Env equivalent of `--project-instructions`. |
+| `CAMY_NO_PROJECT_INSTRUCTIONS=1` | Never reads this project's `AGENTS.md`/`CLAUDE.md` into a chat session. Env equivalent of `--no-project-instructions`. Wins over `CAMY_PROJECT_INSTRUCTIONS=1`. |
 
 See [Chat](chat.md) for project-instruction discovery and the full-screen app.
 

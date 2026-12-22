@@ -246,14 +246,14 @@ refused with `<name> is picking up a change to what it may do — try again in a
 With each check-in the agent also reads the folder and command rules set for
 this Mac in Settings, and refuses anything set to Off on its own: a file tool
 refuses a path in a folder set to Off, searches and listings skip that
-folder, and a command set to Off is refused before it runs, even behind a
-wrapper such as `env`, `nice`, `xargs`, or `nohup`, or inside an `sh -c`
-script. So is a command that names a path in a folder set to Off. A rule
-value this Mac doesn't recognize counts as Off. If one read of the rules
-fails, the agent keeps the rules it last read, and a start with no network
-uses them too. If Camy won't let this Mac's own credential read the rules,
-the agent says so once in its log and refuses only the Off rules it last
-read.
+folder, and a command set to Off is refused before it runs, however it is
+written, including behind a wrapper such as `env`, `nice`, `xargs`, or
+`nohup`, or inside an `sh -c` script. So is a command that names a path in a
+folder set to Off. A rule value this Mac doesn't recognize counts as Off. If
+one read of the rules fails, the agent keeps the rules it last read, and a
+start with no network uses them too. If Camy won't let this Mac's own
+credential read the rules, the agent says so once in its log and refuses only
+the Off rules it last read.
 
 Whatever this Mac's grants cover, the agent's file tools never read, list,
 search, or write camy's own settings, or the secret files and credential

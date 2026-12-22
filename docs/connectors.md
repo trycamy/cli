@@ -65,11 +65,11 @@ camy connectors review <name> --yes --json
 A tool server can change the tools it offers after you approved it, and
 what changed stays off until you look. `review` shows what changed since
 your approval; when Camy can't tell which tools changed, it lists the
-server's current tools instead. Then it asks `approve changes? [y/N]` on
-your terminal. Yes approves the new set and turns every tool you kept back
-on; anything else, Enter included, prints
-`later — they stay off until you approve` and leaves the changes off. A
-server with nothing to review says so and asks nothing.
+server's current tools instead. Under each tool it prints the tool's own
+description. Then it asks `approve changes? [y/N]` on your terminal. Yes
+approves the new set and turns every tool you kept back on; anything else,
+Enter included, prints `later — they stay off until you approve` and leaves
+the changes off. A server with nothing to review says so and asks nothing.
 
 The answer is read from the terminal itself, never from standard input,
 so piping `y` into `review` approves nothing. `--yes` approves without

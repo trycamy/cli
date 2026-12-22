@@ -494,8 +494,8 @@ back to the file, both at sign-in time and from `camy doctor`:
 The `keychain`, `path`, and `terminal` checks in `camy doctor` are cautions
 and never fail the command — the file fallback genuinely works, so a broken
 keychain alone never fails `camy doctor`. Only the `auth` row (no key found,
-or the stored key rejected) fails the command; a rejected key marks the
-`api` row failed alongside it. See
+or the stored key rejected) and the `api` row (the API can't be reached, or
+answers with an error other than a rate limit) fail the command. See
 [`camy doctor`](reference/camy_doctor.md) and
 [Troubleshooting](troubleshooting.md).
 
@@ -518,7 +518,10 @@ camy auth login --api-url https://camy.example.com
 Until you do, camy doesn't send the older key there and stops with
 `this key was never tied to a Camy, so it is only sent to https://api.camy.ai — and the api_url in your config points at <url>`
 (exit 2). With `CAMY_API_KEY`, pass `--api-url` or set `CAMY_API_URL` on
-each command instead. See [Configuration](configuration.md) for `api_url`.
+each command instead. An `--api-url` inside an
+[alias](configuration.md#aliases) counts as your config, not as one you
+passed: type `--api-url` yourself on that command. See
+[Configuration](configuration.md) for `api_url`.
 
 ## `camy auth status`
 

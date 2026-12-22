@@ -633,6 +633,12 @@ instead of reconnecting over and over.
 When the app picks up the chat you used last, it prints that chat's last
 exchange under `picking up where you left off`.
 
+While the app is open, `--inline` and `--accessible` included, it tells camy.ai
+so, along with which chat a reply is being shown in and how long ago you last
+typed or scrolled, and it marks each reply read once it is shown. That keeps
+your phone from alerting you for a reply you have already read here. A one-shot
+`camy chat` sends none of this.
+
 Replies render through the same markdown pipeline as `camy chats show` —
 headings, code blocks, and emphasis draw as formatted text, not raw
 markdown source.
@@ -792,10 +798,11 @@ Full flag reference: [camy mode](reference/camy_mode.md).
 
 When a chat runs with the [local bridge](local-bridge.md) live against your
 project — not against the cloud workspace — camy looks for an `AGENTS.md`
-file at the project root and, if that's not there, a `CLAUDE.md`, and sends
-its contents along as project instructions for the turn, together with your
-own `~/.camy/AGENTS.md` when you keep one. The content is sent to the server
-as data for the turn, not as instructions the model blindly follows; see
+file at the project root and, if that's not there, a `CLAUDE.md`. Once you say
+yes to that file, camy sends its contents along as project instructions for
+the turn, together with your own `~/.camy/AGENTS.md` when you keep one, which
+needs no yes. The content is sent to the server as data for the turn, not as
+instructions the model blindly follows; see
 [Project instructions](local-bridge.md#project-instructions) for how the two
 files combine.
 
@@ -812,11 +819,17 @@ past that, camy leaves out the listing first, then the end of the
 instructions, then the folder's context altogether, so the chat still
 connects.
 
-The first time a session actually reads one, camy prints a one-line notice
-to stderr naming the file and how to opt out. It never happens again for
-the rest of that process, and the file's contents are never echoed, only
-the fact that one was read. Skip the discovery entirely with
-`--no-project-instructions` or `CAMY_NO_PROJECT_INSTRUCTIONS=1`.
+The first chat in a project asks before it uses the project's file:
+`use it? [y/N/v]`. `y` uses it, `v` shows it to you and asks again, and
+anything else, Enter included, leaves it out. camy remembers your answer for
+that project and asks again when the file changes. The full-screen app asks
+when you send your first message. When a one-shot `camy chat` has nobody to
+ask, it leaves the file out and says so on stderr (not under `-q`).
+
+To use the file for one run without being asked, pass
+`--project-instructions` or set `CAMY_PROJECT_INSTRUCTIONS=1`. Skip the
+discovery entirely with `--no-project-instructions` or
+`CAMY_NO_PROJECT_INSTRUCTIONS=1`.
 
 ## Inline images
 

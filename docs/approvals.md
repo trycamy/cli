@@ -41,6 +41,16 @@ for auto-answering (a verified read may also arrive with no card at all),
 at a terminal or under `--no-input` alike; otherwise it gets a card like
 any other — see [The local bridge](local-bridge.md).
 
+Three kinds of command still get a card:
+
+- A command that starts in the background on your machine.
+- The first `aws`, `gh`, or `gcloud` read in each chat, unless a grant covers
+  the command. A yes covers that tool's reads in that chat, for up to 30
+  days.
+- A trusted command after a file that decides what it does changes, such as
+  `package.json` or a `Makefile`; the card names the file. An exact or
+  `--prefix` grant also holds only in the folder it was given for.
+
 ### Checkpoint ids
 
 `ID` accepts the typed short id `camy approvals` prints in its list
@@ -151,14 +161,18 @@ camy approvals answer ap_789a 2
 You fill a form's fields one at a time on the
 [approval card](#the-approval-card): live in a turn, or opened from the
 full-screen app's `/approvals` picker. `camy approvals answer` sends your
-text as a single answer.
+text as a single answer. It doesn't take a private number, such as a
+passport number, because the command stays in your shell history: it exits 2,
+sends nothing, and points you at `camy chat attach`, which asks for it with
+your typing hidden.
 
 `approve` acts only on a checkpoint that asks for a yes or no. On one that
 wants an answer, including an agent's question that camy.ai lists as an
-approval, it exits 2 and points you at `answer`. An agent run's escalation is
-decided on camy.ai, not from here: `approve` and `deny` exit 2 before sending
-anything and point you at For You, and `show` offers `camy approvals --web`
-in place of the verbs. When `approve` or `deny` meets a checkpoint that
+approval, it exits 2 and points you at `answer`, or at `camy chat attach`
+when the answer is a private number. An agent run's escalation is decided on
+camy.ai, not from here: `approve` and `deny` exit 2 before sending anything
+and point you at For You, and `show` offers `camy approvals --web` in place
+of the verbs. When `approve` or `deny` meets a checkpoint that
 stands for another kind of decision, such as a phone action, and camy.ai
 can't decide it from here, it exits 1 with the same pointer; nothing was
 decided.
@@ -328,6 +342,28 @@ When the write asks for a file mode, a `mode 0755`-style row shows it, with
 the caution `other accounts on this computer could change this file` when
 the mode lets them.
 
+In the full-screen app a card too tall to fit above the prompt scrolls in
+place: its heading stays, its rows start at the first one, and a row under
+them counts what is above and below, such as
+`↓ 40 lines below · read on: wheel · ⇧↓ · PgDn`. The wheel, Shift+↓ and
+PgDn read on, and a page moves one row less than the card shows, so no row
+is skipped. At the top of the card, scrolling up moves the chat when the
+screen has room to show it. On the card for a local command, the row that
+says where it runs stays in view, and so do the card's notes and cautions
+as far as the screen has room, and `y` or `a` is taken only once the last
+line of the command has been on screen. A note or caution that has no room
+to stay in view scrolls after the command, and the yes waits for that too.
+Until then the hint reads
+`a yes waits until the end of the command has been on screen`, the key bar
+leaves `y` and `a` out, and a yes sent early sends nothing: the hint says
+`not sent · the end of the command has not been on screen yet`. `N` and
+Esc work at any time, and so does `o` on a card that offers it; after `o`
+the card starts again at its first row. A card that asks for the word
+`outside` holds that word back the same way, and any other answer still
+refuses at once. In a very small window the yes may never be taken: make
+the window larger. With `--inline` or `--accessible` the card is drawn
+whole.
+
 A write camy.ai marks as one to an existing file Camy hasn't read draws the
 read-first card instead, headed `Camy hasn't read <file>`. It shows only the file's path,
 never the contents or a diff, and says
@@ -341,9 +377,9 @@ the path, then the diff the edit would make against the copy on disk, under
 the same cap. When that diff can't be computed, for example because a
 search block no longer matches the file, the card says why where it can,
 and shows the proposed search-and-replace blocks instead. A write or edit
-to a file that runs on its own, such as a git hook or git config file, a CI
-workflow, `package.json`, or a `Makefile`, carries the warning
-`this file runs on its own — read every line` under the path.
+to a file that runs on its own, such as a shell startup file, a git hook or
+git config file, a CI workflow, `package.json`, or a `Makefile`, carries the
+warning `this file runs on its own — read every line` under the path.
 
 A connector write draws as a box headed by the connection and what the tool
 does, in plain words (`Linear · create issue`), with one row per value as
@@ -353,7 +389,8 @@ it will be sent. A value longer than 600 characters is cut and ends
 included. camy draws a connector box only for an
 approval camy.ai marks as a connector write. Every other approval,
 including an email, a calendar write, or a payment, shows its arguments on
-the plain card, each long value cut the same way.
+the plain card, each long value cut the same way. On either one, an invisible
+character in a value is spelled out.
 
 What answers it depends on the kind:
 
@@ -376,11 +413,12 @@ already gave, and is never a denial; Ctrl-C decides later and leaves the
 card waiting. A key the card doesn't take is left out. A step with no pick
 of Camy's waits for your answer.
 
-A private step, such as a passport number, is typed with nothing shown on
-screen. When it is left waiting, or there is no terminal to ask it on, camy
-points you at the command that asks it again with your typing hidden,
-rather than at `camy approvals answer`, which would show your answer and
-keep it in your shell history:
+A private step, such as a passport number, is never shown as you type it: the
+full-screen app draws a dot for each character, and elsewhere nothing appears.
+The answered card shows `hidden` in place of the number. When it is left
+waiting, or there is no terminal to ask it on, camy points you at the command
+that asks it again with your typing hidden, rather than at `camy approvals
+answer`, which doesn't take a private number:
 
 ```text
 still waiting — camy chat attach --chat <chat id> asks it again, with your typing hidden
@@ -413,17 +451,22 @@ too late — it was already approved and is running; your denial changed nothing
 ### `a` on a local command card
 
 `a` approves the checkpoint and grants this exact command for this project,
-and records a dated family grant beside it for commands of the same shape —
-see [Trust](local-bridge.md#trust). The grant is saved once camy.ai accepts
-the approval; an approval camy.ai refuses saves nothing. It is offered only
-when the command isn't destructive or content-unvetted. Where it isn't
-offered, `a` is not a no-op:
+in the folder the command runs in, and records a dated family grant beside
+it for commands of the same shape — see [Trust](local-bridge.md#trust). The
+grant is saved once camy.ai accepts the approval; an approval camy.ai refuses
+saves nothing. When a card says a command you trusted needs a yes again, `y`
+is enough to trust it again; a grant for commands of the same shape needs `a`.
+
+`a` is offered only when the command isn't destructive or content-unvetted,
+and camy can tell which files decide what it does. Where it isn't offered,
+`a` is not a no-op:
 
 - On a destructive command it denies the checkpoint outright.
 - On a command that would run outside the sandbox it refuses, like any
   answer other than `outside`.
-- On a content-unvetted one — a script run through an interpreter — it
-  approves this one run without granting anything.
+- On a content-unvetted one — a script run through an interpreter — or one
+  where camy can't tell which files decide what it does, it approves this one
+  run without granting anything.
 - On a connector write it does what the connector row above says.
 - On any other card that isn't a local `run_command`, it falls through to
   the same web-link-and-reprompt as `o`.
@@ -455,10 +498,13 @@ controlling terminal, a local command that would run without asking at a
 terminal, a verified read or one this project trusts, runs without asking
 too instead of stopping the turn.
 A command camy.ai treats as a read but this computer won't run without
-asking, for example one that reaches outside the project, gets an ordinary
-approval card on camy.ai when there is no terminal to ask on, instead of
-a refusal; [Approved elsewhere](#approved-elsewhere) says where it runs once
-approved.
+asking, for example one that reaches outside the project or the first `aws`
+read in a chat, gets an ordinary approval card on camy.ai when there is no
+terminal to ask on, instead of a refusal;
+[Approved elsewhere](#approved-elsewhere) says where it runs once approved.
+Approving the command doesn't lift the sandbox, which can still refuse a
+read outside the project; see
+[What a command can read](local-bridge.md#what-a-command-can-read).
 
 ```bash
 camy --no-input chat "clean up the build directory"

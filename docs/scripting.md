@@ -596,7 +596,7 @@ A write that ends that way may still have gone through.
 
 ### `--no-input`
 
-`--no-input` promises that nothing will block on a terminal. It has two
+`--no-input` promises that nothing will block on a terminal. It has three
 different outcomes, by design:
 
 - **An approval fails closed with exit 4.** The turn stops, nothing runs, and
@@ -605,6 +605,10 @@ different outcomes, by design:
   re-attach. When the card is a question, the hint names
   `camy approvals answer <id> "…"` instead of `approve`, because a
   question is answered, never approved.
+- **Project instructions are left out.** When nobody has answered for the
+  project's `AGENTS.md` or `CLAUDE.md`, the chat goes on without it, and a
+  note on stderr says so (not under `-q`). Pass `--project-instructions` to
+  use it for that run without asking.
 - **Every other prompt exits 2.** A destructive-action confirmation, or
   [`camy config edit`](reference/camy_config_edit.md), becomes a usage error
   naming what to pass instead.
@@ -807,7 +811,8 @@ anywhere. Four cautions:
 - Since 1.0.6, a key from `CAMY_API_KEY` goes only to camy.ai's own API,
   to this machine, or to an address `--api-url` or `CAMY_API_URL` names for
   that run. When the `api_url` in `config.toml` or a profile points anywhere
-  else, the command exits 2 instead of sending the key there.
+  else, the command exits 2 instead of sending the key there. An
+  `--api-url` inside an alias counts the same way.
 
 `CAMY_PROFILE` selects which stored key, `api_url` and per-profile state a
 run uses, which is the clean way to keep a CI identity separate from your own:

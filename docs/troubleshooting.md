@@ -64,10 +64,15 @@ second `auth` line says so:
 `this key can't run commands on your cloud computer; run camy auth login to add that`.
 [`camy auth status`](reference/camy_auth_status.md) prints the same line.
 
-Three things trip exit 1: not signed in, a stored key the server no longer
-accepts, or an API camy can't reach at all. When the API can't be reached,
-the `api` row fails with the host that didn't answer and `auth` reads
-`not checked — needs the api`, so nothing is claimed about the key.
+Four things trip exit 1: not signed in, a stored key the server no longer
+accepts, an API camy can't reach at all, or an API that answers with an
+error. When the API can't be reached, the `api` row fails with the host that
+didn't answer. When it answers with an error, the row fails with
+`<host> answered with an error — <error>` and the fix is
+`try again in a moment`. Either way `auth` reads
+`not checked — needs the api`, so nothing is claimed about the key. A rate
+limit reads the same, but the `api` row is only a warning and doesn't fail
+the command.
 
 Add `--json` for a script-readable array of `{"name","ok","info"}` objects.
 Each carries `"warn": true`, `"note": true` and a `"fix"` string only when
@@ -792,6 +797,31 @@ On Linux the sandbox is bubblewrap (`bwrap`):
 when it can't. See
 [The boundary, and the sandbox](local-bridge.md#the-boundary-and-the-sandbox).
 
+### A command can't read a file
+
+Where the sandbox enforces, a command can read the project, your installed
+tools, and system files, but not the rest of your home folder. When it tries
+to read anything else, its own error says:
+
+- on macOS, `Operation not permitted`
+- on Linux, `No such file or directory`, even though the file is there
+
+To let it read the file:
+
+- If a card in `camy` offers the file or folder, approve it there. That
+  covers one command, once. Approving it anywhere else, such as on your
+  phone, doesn't open the file.
+- Otherwise, start `camy` with the path, as in
+  `camy --allow-read ~/Downloads/leads.csv`, or set
+  `CAMY_LOCAL_ALLOW_READ`. On Linux a command may carry on without the file,
+  and then no card appears.
+- `--sandbox observe` turns the sandbox's limits off, on writes too.
+
+A tool's saved sign-in, such as `~/.aws`, opens when the command runs that
+tool, or when you approve a card that offers it. `--allow-read` can't open
+it. See
+[What a command can read](local-bridge.md#what-a-command-can-read).
+
 ## Getting request IDs for support
 
 ```bash
@@ -854,7 +884,7 @@ instead.
 | Directory | What it holds | Deleting it |
 | --- | --- | --- |
 | Cache — `~/.cache/camy` | Reserved. Nothing is written here today, so the directory usually doesn't exist. | Safe any time. [`camy uninstall`](reference/camy_uninstall.md) removes it if it's there. |
-| Per-profile state — `~/.local/state/camy/<profile>/` | The 0600 credential fallback file (only written when your keychain isn't reachable), your cached granted scopes and key expiry, the last chat id that [`camy chat`](reference/camy_chat.md) `-c`, `camy chat attach`, [`camy canvas`](reference/camy_canvas.md), and `camy approvals … --wait` fall back to, your chat input history, the chat mode you set with `camy mode`, any local-tool results still waiting to be replayed, your local-bridge trust grants, and, for a day, the ids and versions of the approvals camy last showed you. | Revokes your trust grants, so every trusted command and path is prompted for again. Loses your history and last-chat pointer, resets your chat mode to `agent`, and clears the cached scopes and expiry. A later `camy approvals approve` or `deny` then answers the request as it stands. |
+| Per-profile state — `~/.local/state/camy/<profile>/` | The 0600 credential fallback file (only written when your keychain isn't reachable), your cached granted scopes and key expiry, the last chat id that [`camy chat`](reference/camy_chat.md) `-c`, `camy chat attach`, [`camy canvas`](reference/camy_canvas.md), and `camy approvals … --wait` fall back to, your chat input history, the chat mode you set with `camy mode`, any local-tool results still waiting to be replayed, your local-bridge trust grants, your answers about project instructions and about `aws`, `gh` and `gcloud` reads, and, for a day, the ids and versions of the approvals camy last showed you. | Revokes your trust grants, so every trusted command and path is prompted for again. Clears those answers too, so camy asks again. Loses your history and last-chat pointer, resets your chat mode to `agent`, and clears the cached scopes and expiry. A later `camy approvals approve` or `deny` then answers the request as it stands. |
 | Update copy — `~/.local/state/camy/update/` | The `camy` binary you were running before your last [`camy update`](reference/camy_update.md), readable only by you, kept so a new version that doesn't start can be put back. One copy, shared by every profile; the next update replaces it. | Safe any time. The next `camy update` keeps a fresh copy before it swaps. |
 | `config.toml` — `~/.config/camy/config.toml` | Your settings, profiles, and aliases. | Resets everything to defaults. Doesn't touch your stored credential. |
 
