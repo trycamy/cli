@@ -47,6 +47,36 @@ TARBALL="camy_${VER}_${OS}_${ARCH}.tar.gz"
 # opt-out and 16-18 are skipped. Rows 21-26 run in both modes: they put a PATH
 # with no minisign on the installer and pin the refusal, the https gate and the
 # opt-out.
+#
+# Those rows sign with minisign only, so the installer under test
+# carries no post-quantum key, whatever the shipped one holds: set_pq_pem
+# empties its MLDSA_PUB_PEM. Rows 31-38 give a copy a throwaway ML-DSA-65 key
+# (made with openssl where it has ML-DSA) and cover that path.
+#
+# set_pq_pem SRC DEST PEM: SRC copied to DEST with MLDSA_PUB_PEM set to PEM
+# ("" for none). The value may span lines, so everything from the assignment
+# through the line that closes its quote is replaced. Fails when SRC has no
+# MLDSA_PUB_PEM="..." at the start of a line.
+set_pq_pem() {
+  # The dollar signs below are awk's own fields, not shell expansions.
+  # shellcheck disable=SC2016
+  env PQ_PEM="$3" awk '
+    skip { if ($0 ~ /"$/) skip = 0; next }
+    /^MLDSA_PUB_PEM="/ {
+      print "MLDSA_PUB_PEM=\"" ENVIRON["PQ_PEM"] "\""
+      found = 1
+      if (substr($0, 16) !~ /"$/) skip = 1
+      next
+    }
+    { print }
+    END { if (!found) exit 1 }' "$1" > "$2"
+}
+set_pq_pem "$INSTALLER" "$WORK/install-base.sh" "" || {
+  echo "$INSTALLER has no MLDSA_PUB_PEM=\"...\" assignment at the start of a line" >&2
+  exit 1
+}
+INSTALLER="$WORK/install-base.sh"
+
 SIGN=""
 if command -v minisign >/dev/null 2>&1; then
   minisign -G -W -f -p "$WORK/test.pub" -s "$WORK/test.sec" >/dev/null 2>&1
@@ -348,7 +378,7 @@ done
 # behave the same on a host that has minisign and on one that does not.
 NOMS="$WORK/bin-no-minisign"
 mkdir -p "$NOMS"
-for tool in awk basename cat chmod cp cut curl date dirname env find grep gzip head id ln ls mkdir mktemp mv rm rmdir sed sh shasum sha256sum sleep sort tail tar tr uname wc; do
+for tool in awk basename cat chmod cp cut curl date dirname env find grep gzip head id ln ls mkdir mktemp mv readlink rm rmdir sed sh shasum sha256sum sleep sort tail tar tr uname wc; do
   tp=$(command -v "$tool" 2>/dev/null || :)
   case "$tp" in /*) ln -sf "$tp" "$NOMS/$tool" ;; esac
 done
@@ -488,7 +518,7 @@ run_uname openbsd-amd64   OpenBSD amd64   1 "unsupported OS 'openbsd' (macOS, Li
 # still verifies the checksum (and a wrong digest still fails).
 NOSUM="$WORK/bin-freebsd-sum"
 mkdir -p "$NOSUM"
-for tool in awk basename cat chmod cp cut curl date dirname env find grep gzip head id ln ls mkdir mktemp mv rm rmdir sed sh sleep sort tail tar tr uname wc; do
+for tool in awk basename cat chmod cp cut curl date dirname env find grep gzip head id ln ls mkdir mktemp mv readlink rm rmdir sed sh sleep sort tail tar tr uname wc; do
   tp=$(command -v "$tool" 2>/dev/null || :)
   case "$tp" in /*) ln -sf "$tp" "$NOSUM/$tool" ;; esac
 done
@@ -590,6 +620,229 @@ path_row "30-fish-commented-add-path-is-not-a-path-line" /usr/bin/fish .config/f
 # shellcheck disable=SC2016
 path_row "30-fish-live-add-path-is-kept" /usr/bin/fish .config/fish/config.fish kept \
   'fish_add_path "$HOME/.local/bin"'
+
+# the same folder spelled another way is the same folder; a longer one is not
+# shellcheck disable=SC2016
+path_row "30-zsh-braced-home-is-kept" /bin/zsh .zshrc kept \
+  'export PATH="${HOME}/.local/bin:$PATH"'
+# shellcheck disable=SC2016
+path_row "30-zsh-tilde-is-kept" /bin/zsh .zshrc kept \
+  'path=(~/.local/bin $path)'
+path_row "30-zsh-full-path-is-kept" /bin/zsh .zshrc kept \
+  "export PATH=$WORK/home-30-zsh-full-path-is-kept/.local/bin/:/usr/bin"
+# shellcheck disable=SC2016
+path_row "30-zsh-a-longer-folder-is-another-folder" /bin/zsh .zshrc added \
+  'export PATH="$HOME/.local/bin.old:$HOME/.local/bin/tools:$PATH"'
+
+# row 39: CAMY_VERSION set to something that is no version installs nothing.
+# Cleaned down to nothing it used to install the newest release instead.
+log_before=$(wc -l < "$WORK/server.log")
+n=0
+for pin in '!!!' ' ' latest 1 1.0 'x1.2.3' '1.0.7;id' '../1.0.7'; do
+  n=$((n + 1))
+  run_env "39-bad-pin-$n" 1 "CAMY_VERSION is set but isn't a version like 1.0.7 — nothing installed" \
+    env PATH="$NOMS" CAMY_DL_BASE="http://127.0.0.1:$PORT/good" CAMY_INSTALL_DIR="$WORK/install-39" \
+        CAMY_NO_MODIFY_PATH=1 CAMY_REQUIRE_SIGNATURE=0 CAMY_VERSION="$pin"
+done
+if [ -e "$WORK/install-39" ] || [ "$(wc -l < "$WORK/server.log")" != "$log_before" ]; then
+  echo "  x 39-bad-pin: something was fetched or installed" >&2
+  FAIL=$((FAIL + 1))
+else
+  echo "  ok 39-bad-pin: nothing fetched, nothing installed"
+  PASS=$((PASS + 1))
+fi
+run_env "39-a-leading-v-is-the-same-version" 0 "installing v$VER" \
+  env PATH="$NOMS" CAMY_DL_BASE="http://127.0.0.1:$PORT/good" CAMY_INSTALL_DIR="$WORK/install-39v" \
+      CAMY_NO_MODIFY_PATH=1 CAMY_REQUIRE_SIGNATURE=0 CAMY_VERSION="v$VER"
+
+# row 40: Ctrl-C and a kill end the install there and then, with the signal's
+# exit code and the temp dir gone. A curl that takes a second stands in for a
+# download in progress. python3 sends the signal: a shell's own background
+# job ignores SIGINT.
+SLOW="$WORK/bin-slow-curl"
+mkdir -p "$SLOW" "$WORK/tmp-40"
+printf '#!/bin/sh\necho started >>"%s"\nsleep 1\nexit 0\n' "$WORK/curl-40" > "$SLOW/curl"
+chmod 0755 "$SLOW/curl"
+for sig in INT:130 TERM:143 HUP:129; do
+  rm -f "$WORK/curl-40"
+  out="$WORK/out-40-${sig%%:*}"
+  got_exit=0
+  env PATH="$SLOW:$NOMS" TMPDIR="$WORK/tmp-40" CAMY_DL_BASE="http://127.0.0.1:$PORT/good" \
+      CAMY_INSTALL_DIR="$WORK/install-40" CAMY_NO_MODIFY_PATH=1 CAMY_REQUIRE_SIGNATURE=0 CAMY_VERSION="$VER" \
+    "$(command -v python3)" - "$INSTALLER" "${sig%%:*}" "$WORK/curl-40" >"$out" 2>&1 <<'PY' || got_exit=$?
+import os, signal, subprocess, sys, time
+signal.signal(signal.SIGINT, signal.SIG_DFL)
+p = subprocess.Popen(["sh", sys.argv[1]])
+for _ in range(100):
+    if os.path.exists(sys.argv[3]):
+        break
+    time.sleep(0.05)
+p.send_signal(getattr(signal, "SIG" + sys.argv[2]))
+sys.exit(p.wait())
+PY
+  if [ "$got_exit" = "${sig##*:}" ] && [ "$(wc -l < "$WORK/curl-40" | tr -d ' ')" = 1 ] &&
+     [ -z "$(ls -A "$WORK/tmp-40")" ] && [ ! -e "$WORK/install-40" ]; then
+    echo "  ok 40-${sig%%:*}-ends-the-install"
+    PASS=$((PASS + 1))
+  else
+    echo "  x 40-${sig%%:*}-ends-the-install: exit $got_exit, want ${sig##*:}, with one curl and no temp dir left" >&2
+    sed 's/^/      | /' "$out" >&2
+    FAIL=$((FAIL + 1))
+  fi
+done
+
+# row 41: the link that makes camy work in open terminals never replaces a
+# camy this installer did not put there. ~/bin is the one link folder a test
+# can own.
+# link_row NAME SETUP WANT_TARGET WANT_GREP: SETUP runs in the fake home.
+link_row() {
+  name=$1; setup=$2; want_to=$3; want_grep=$4
+  home="$WORK/home-$name"
+  mkdir -p "$home/bin" "$home/.local/bin"
+  (cd "$home" && HOME="$home" && eval "$setup")
+  out="$WORK/out-$name"
+  got_exit=0
+  env PATH="$home/bin:$NOMS" HOME="$home" SHELL=/bin/zsh ZDOTDIR="" \
+      CAMY_DL_BASE="http://127.0.0.1:$PORT/good" CAMY_VERSION="$VER" CAMY_REQUIRE_SIGNATURE=0 \
+    sh "$INSTALLER" >"$out" 2>&1 || got_exit=$?
+  if [ "$got_exit" = 0 ] && [ "$(readlink "$home/bin/camy" 2>/dev/null || echo file)" = "$want_to" ] &&
+     grep -qF "$want_grep" "$out"; then
+    echo "  ok $name"
+    PASS=$((PASS + 1))
+  else
+    echo "  x $name: exit $got_exit, ~/bin/camy -> $(readlink "$home/bin/camy" 2>/dev/null || echo file), want $want_to and '$want_grep'" >&2
+    sed 's/^/      | /' "$out" >&2
+    FAIL=$((FAIL + 1))
+  fi
+}
+H41="$WORK/home-41"
+link_row "41-no-camy-there-is-linked" ":" "$H41-no-camy-there-is-linked/.local/bin/camy" "linked via"
+# shellcheck disable=SC2016
+link_row "41-our-own-link-is-kept" 'ln -s "$HOME/.local/bin/camy" bin/camy' \
+  "$H41-our-own-link-is-kept/.local/bin/camy" "linked via"
+link_row "41-another-camys-link-is-left" 'mkdir cellar; echo x >cellar/camy; chmod 755 cellar/camy; ln -s ../cellar/camy bin/camy' \
+  "../cellar/camy" "left $H41-another-camys-link-is-left/bin/camy alone — it isn't this installer's"
+link_row "41-another-camys-file-is-left" 'echo mine >bin/camy; chmod 755 bin/camy' \
+  file "left $H41-another-camys-file-is-left/bin/camy alone — it isn't this installer's"
+if [ "$(cat "$H41-another-camys-file-is-left/bin/camy")" = mine ] &&
+   grep -qF "open a new terminal" "$WORK/out-41-another-camys-file-is-left"; then
+  echo "  ok 41-another-camys-file-is-left: its bytes are untouched, and a new terminal is named"
+  PASS=$((PASS + 1))
+else
+  echo "  x 41-another-camys-file-is-left: the file changed, or the summary says this terminal has the new camy" >&2
+  FAIL=$((FAIL + 1))
+fi
+
+# rows 31-38: the post-quantum signature.
+# row 31: every row above ran an installer with no ML-DSA key, and none of
+# them may have asked the channel for a .mldsa65: no key, no change.
+if grep -qF '.mldsa65' "$WORK/server.log"; then
+  echo "  x 31-no-pq-key-fetches-no-mldsa65: an installer with no MLDSA_PUB_PEM asked for one" >&2
+  grep -F '.mldsa65' "$WORK/server.log" | sed 's/^/      | /' >&2
+  FAIL=$((FAIL + 1))
+else
+  echo "  ok 31-no-pq-key-fetches-no-mldsa65"
+  PASS=$((PASS + 1))
+fi
+
+# Rows 32-38 need the signature path, so minisign. A real throwaway ML-DSA-65
+# key is made with openssl where it has ML-DSA (3.5 or later, not LibreSSL);
+# without it rows 32 and 34-36, which verify a real signature, are skipped,
+# and the rest run with a stand-in key they never reach openssl with.
+# pq_sign KEY FILE CONTEXT writes FILE.mldsa65 in the shape the release signer
+# writes: the raw signature, pure ML-DSA over the file's bytes, with CONTEXT.
+pq_sign() {
+  openssl pkeyutl -sign -inkey "$1" -rawin -in "$2" -out "$2.mldsa65" -pkeyopt "context-string:$3" >/dev/null 2>&1
+}
+# pq_dir NAME: a copy of the good release (tarball, manifest, .minisig) with no .mldsa65
+pq_dir() {
+  mkdir -p "$CHAN/$1"
+  cp "$CHAN/good/$TARBALL" "$CHAN/good/SHA256SUMS-$VER" "$CHAN/good/SHA256SUMS-$VER.minisig" "$CHAN/$1/"
+}
+if [ -n "$SIGN" ]; then
+  PQ=""
+  printf 'probe' > "$WORK/pq-probe"
+  if command -v openssl >/dev/null 2>&1 \
+     && ! openssl version 2>/dev/null | grep -q '^LibreSSL' \
+     && openssl list -signature-algorithms 2>/dev/null | grep -qF 'ML-DSA-65' \
+     && openssl genpkey -algorithm ML-DSA-65 -out "$WORK/pq.key" >/dev/null 2>&1 \
+     && openssl genpkey -algorithm ML-DSA-65 -out "$WORK/pq-other.key" >/dev/null 2>&1 \
+     && openssl pkey -in "$WORK/pq.key" -pubout -out "$WORK/pq.pub" >/dev/null 2>&1 \
+     && pq_sign "$WORK/pq.key" "$WORK/pq-probe" camy-release-v1; then
+    PQ=1
+    PQ_PEM=$(cat "$WORK/pq.pub")
+  else
+    PQ_PEM=$(printf '%s\n%s\n%s' '-----BEGIN PUBLIC KEY-----' 'c3RhbmQtaW4=' '-----END PUBLIC KEY-----')
+  fi
+  set_pq_pem "$INSTALLER" "$WORK/install-pq.sh" "$PQ_PEM"
+
+  pq_dir pq-good
+  pq_dir pq-missing
+  pq_dir pq-optout
+  if [ -n "$PQ" ]; then
+    pq_sign "$WORK/pq.key" "$CHAN/pq-good/SHA256SUMS-$VER" camy-release-v1
+    pq_dir pq-foreign
+    pq_sign "$WORK/pq-other.key" "$CHAN/pq-foreign/SHA256SUMS-$VER" camy-release-v1
+    pq_dir pq-context
+    pq_sign "$WORK/pq.key" "$CHAN/pq-context/SHA256SUMS-$VER" camy-release-v2
+    # a manifest minisign signed, beside an ML-DSA signature over other bytes
+    # (the good manifest): the minisign check passes and this one must not
+    mkdir -p "$CHAN/pq-bytes" && cp "$CHAN/good/$TARBALL" "$CHAN/pq-bytes/"
+    { cat "$CHAN/good/SHA256SUMS-$VER"; cat "$CHAN/good/SHA256SUMS-$VER"; } > "$CHAN/pq-bytes/SHA256SUMS-$VER"
+    sign_manifest "$CHAN/pq-bytes/SHA256SUMS-$VER"
+    cp "$CHAN/pq-good/SHA256SUMS-$VER.mldsa65" "$CHAN/pq-bytes/"
+  else
+    printf 'stand-in signature' > "$CHAN/pq-good/SHA256SUMS-$VER.mldsa65"
+  fi
+
+  BASE_INSTALLER=$INSTALLER
+  INSTALLER="$WORK/install-pq.sh"
+  if [ -n "$PQ" ]; then
+    run_case "32-pq-both-signatures-verified" pq-good "$VER" 0 "signature and checksum verified"
+  fi
+  # with a key set, a missing .mldsa65 is refused like a missing .minisig,
+  # before openssl is even asked
+  run_case "33-pq-signature-missing" pq-missing "$VER" 1 "release signature is missing"
+  if [ -n "$PQ" ]; then
+    run_case "34-pq-foreign-key"      pq-foreign "$VER" 1 "not signed by camy's release key"
+    run_case "35-pq-wrong-context"    pq-context "$VER" 1 "not signed by camy's release key"
+    run_case "36-pq-over-other-bytes" pq-bytes   "$VER" 1 "not signed by camy's release key"
+  else
+    echo "  -- 32, 34-36 post-quantum rows skipped: this host's openssl can't make ML-DSA-65 signatures"
+  fi
+
+  # row 37: an openssl with no ML-DSA (here: none on PATH) installs on the
+  # minisign check; the post-quantum signature must still be on the channel
+  NOSSL="$WORK/bin-no-openssl"
+  mkdir -p "$NOSSL"
+  for tool in awk basename cat chmod cp cut curl date dirname env find grep gzip head id ln ls minisign mkdir mktemp mv readlink rm rmdir sed sh shasum sha256sum sleep sort tail tar tr uname wc; do
+    tp=$(command -v "$tool" 2>/dev/null || :)
+    case "$tp" in /*) ln -sf "$tp" "$NOSSL/$tool" ;; esac
+  done
+  run_env "37-pq-no-openssl-installs-on-minisign" 0 "signature and checksum verified" \
+    env PATH="$NOSSL" CAMY_DL_BASE="http://127.0.0.1:$PORT/pq-good" CAMY_INSTALL_DIR="$WORK/install-37" \
+        CAMY_NO_MODIFY_PATH=1 CAMY_VERSION="$VER"
+  run_env "37-pq-no-openssl-signature-missing-refused" 1 "release signature is missing" \
+    env PATH="$NOSSL" CAMY_DL_BASE="http://127.0.0.1:$PORT/pq-missing" CAMY_INSTALL_DIR="$WORK/install-37b" \
+        CAMY_NO_MODIFY_PATH=1 CAMY_VERSION="$VER"
+
+  # row 38: the CAMY_REQUIRE_SIGNATURE=0 opt-out skips this signature as it
+  # skips the minisign one, and never asks for it
+  log_before=$(wc -l < "$WORK/server.log")
+  run_env "38-pq-opt-out-skips-it" 0 "signature NOT checked" \
+    env CAMY_DL_BASE="http://127.0.0.1:$PORT/pq-optout" CAMY_INSTALL_DIR="$WORK/install-38" \
+        CAMY_NO_MODIFY_PATH=1 CAMY_VERSION="$VER" CAMY_REQUIRE_SIGNATURE=0
+  if tail -n +$((log_before + 1)) "$WORK/server.log" | grep -qF '.mldsa65'; then
+    echo "  x 38-pq-opt-out-skips-it: asked for the .mldsa65 under the opt-out" >&2
+    FAIL=$((FAIL + 1))
+  else
+    echo "  ok 38-pq-opt-out-skips-it: no .mldsa65 round-trip"
+    PASS=$((PASS + 1))
+  fi
+  INSTALLER=$BASE_INSTALLER
+else
+  echo "  -- 32-38 post-quantum rows skipped: minisign is not installed"
+fi
 
 echo ""
 echo "$PASS passed, $FAIL failed"
