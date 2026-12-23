@@ -139,3 +139,9 @@ jobs:
       # made-up release files, with no network, and installed with pip.
       - name: Test
         run: python3 scripts/build-pypi_test.py
+
+      # scripts/package-readme.py makes the page PyPI and npm show from
+      # README.md. A README it cannot turn into a whole page fails here, not
+      # at a release.
+      - name: Page text
+        run: python3 scripts/package-readme_test.py
