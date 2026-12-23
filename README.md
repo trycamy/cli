@@ -55,6 +55,9 @@ brew tap trycamy/tap && brew install camy
 
 # or, with npm
 npm install -g @camy/cli
+
+# or, with uv or pipx
+uv tool install camy     # or: pipx install camy
 ```
 
 Nothing unpacks until its checksum matches. [Installation](docs/installation.md)

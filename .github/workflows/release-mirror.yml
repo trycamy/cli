@@ -10,6 +10,8 @@ name: Mirror release
 # with this repository's own token and uploads nothing it could not verify.
 # Release notes come from CHANGELOG.md; a version whose heading still says
 # "unreleased" is skipped until the notes and the date are written.
+# The same verified files then become the npm packages and the PyPI wheels,
+# each published by its own jobs below.
 
 on:
   # Scheduled polling removed 2026-09-17: the every-30-minutes cron was a no-op
@@ -24,6 +26,11 @@ on:
         default: ""
       npm_only:
         description: "Re-run only the npm job for a version whose GitHub Release already exists"
+        type: boolean
+        required: false
+        default: false
+      pypi_only:
+        description: "Run only the PyPI jobs for a version whose GitHub Release already exists"
         type: boolean
         required: false
         default: false
@@ -52,6 +59,9 @@ jobs:
     outputs:
       version: ${{ steps.v.outputs.version }}
       released: ${{ steps.v.outputs.skip == 'false' }}
+      # "npm" or "pypi" on a run for one registry only, of a version already
+      # released here; empty on a full run.
+      only: ${{ steps.v.outputs.only }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -64,6 +74,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           INPUT: ${{ github.event.inputs.version }}
           NPM_ONLY: ${{ github.event.inputs.npm_only }}
+          PYPI_ONLY: ${{ github.event.inputs.pypi_only }}
         run: |
           set -euo pipefail
           v="${INPUT:-$(curl -fsSL --retry 3 --proto '=https' --tlsv1.2 "$CHANNEL/VERSION" | tr -cd '0-9A-Za-z.-')}"
@@ -76,12 +87,19 @@ jobs:
           case "$heading" in
             *nreleased*) echo "::notice::CHANGELOG.md still marks $v unreleased; write the notes and the date, then re-run"; exit 0 ;;
           esac
+          if [ "$NPM_ONLY" = "true" ] && [ "$PYPI_ONLY" = "true" ]; then
+            echo "::error::choose npm_only or pypi_only, not both"; exit 1
+          fi
           if gh release view "v$v" >/dev/null 2>&1; then
             if [ "$NPM_ONLY" = "true" ]; then
-              echo "npm_only=true" >> "$GITHUB_OUTPUT"
+              echo "only=npm" >> "$GITHUB_OUTPUT"
+            elif [ "$PYPI_ONLY" = "true" ]; then
+              echo "only=pypi" >> "$GITHUB_OUTPUT"
             else
               echo "::notice::v$v is already released"; exit 0
             fi
+          elif [ "$NPM_ONLY" = "true" ] || [ "$PYPI_ONLY" = "true" ]; then
+            echo "::error::v$v has no GitHub Release; run without npm_only or pypi_only"; exit 1
           fi
           echo "skip=false" >> "$GITHUB_OUTPUT"
           echo "version=$v" >> "$GITHUB_OUTPUT"
@@ -174,17 +192,20 @@ jobs:
           fi
           ls -la
 
-      # The npm job builds from these exact bytes, not from a second download.
-      - name: Keep the verified assets for the npm job
+      # The npm and PyPI jobs build from these exact bytes, not from a second
+      # download. Kept 14 days, so a PyPI job approved late or run again still
+      # finds them. PyPI has the same limit: it refuses new files for a release
+      # older than 14 days.
+      - name: Keep the verified assets for the npm and PyPI jobs
         if: steps.v.outputs.skip == 'false'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: assets-${{ steps.v.outputs.version }}
           path: assets/
-          retention-days: 1
+          retention-days: 14
 
       - name: Release notes from CHANGELOG.md
-        if: steps.v.outputs.skip == 'false' && steps.v.outputs.npm_only != 'true'
+        if: steps.v.outputs.skip == 'false' && steps.v.outputs.only == ''
         env:
           V: ${{ steps.v.outputs.version }}
         run: |
@@ -200,7 +221,7 @@ jobs:
       # mirrored late must not. Its tag goes on the newest commit at which it
       # was still the newest version in CHANGELOG.md, not on today's main.
       - name: Create the GitHub Release
-        if: steps.v.outputs.skip == 'false' && steps.v.outputs.npm_only != 'true'
+        if: steps.v.outputs.skip == 'false' && steps.v.outputs.only == ''
         env:
           GH_TOKEN: ${{ github.token }}
           V: ${{ steps.v.outputs.version }}
@@ -226,7 +247,7 @@ jobs:
   # packages exist on npmjs.com with this workflow as their trusted publisher.
   npm:
     needs: mirror
-    if: needs.mirror.outputs.released == 'true' && vars.NPM_PUBLISH == 'true'
+    if: needs.mirror.outputs.released == 'true' && vars.NPM_PUBLISH == 'true' && needs.mirror.outputs.only != 'pypi'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -264,3 +285,182 @@ jobs:
       # approves each on npmjs.com (platform packages first, then @camy/cli).
       - name: Stage for approval on npmjs.com
         run: sh scripts/publish-npm.sh --provenance --stage
+
+  # The PyPI package: one wheel per platform carrying the binary as the
+  # channel's verified tarball holds it (scripts/build-pypi.py). Three jobs, so
+  # the one that holds the publishing identity does nothing but upload:
+  # pypi-build makes and tries the wheels, pypi publishes them, and pypi-check
+  # compares and installs what PyPI serves.
+  #
+  # They run only from main. That guards against a dispatch from another
+  # branch by mistake; what stops a branch that edits this file is the pypi
+  # environment, which must be limited to main on GitHub.
+  #
+  # Publishing is enabled by the repository variable PYPI_PUBLISH=true. A
+  # pypi_only run without it is a rehearsal: pypi-build builds and runs the
+  # wheels, and nothing is published.
+  pypi-build:
+    needs: mirror
+    if: github.ref == 'refs/heads/main' && needs.mirror.outputs.released == 'true' && needs.mirror.outputs.only != 'npm' && (vars.PYPI_PUBLISH == 'true' || needs.mirror.outputs.only == 'pypi')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      V: ${{ needs.mirror.outputs.version }}
+      PIP_DISABLE_PIP_VERSION_CHECK: "1"
+    steps:
+      # An earlier binary cannot tell that pip installed it, so camy update
+      # would replace a file pip owns. PyPI also has other files as 1.0.7.
+      - name: Refuse a version below 1.0.8
+        run: |
+          set -euo pipefail
+          lowest=$(printf '%s\n' 1.0.8 "$V" | sort -V | head -n 1)
+          [ "$lowest" = "1.0.8" ] || { echo "::error::$V is not published to PyPI from here: 1.0.8 is the first version that recognises a pip install"; exit 1; }
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - name: Fetch the assets the mirror job verified
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: assets-${{ needs.mirror.outputs.version }}
+          path: assets/
+
+      # The script reads each wheel back: its binary is the tarball's, byte
+      # for byte, and its RECORD is true.
+      - name: Build the wheels from the verified assets
+        run: python3 scripts/build-pypi.py "$V" "$GITHUB_WORKSPACE/assets" "$GITHUB_WORKSPACE/dist"
+
+      # Nothing is fetched here: the wheel installs from the file just built.
+      - name: Install this runner's wheel and run it
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/built"
+          "$RUNNER_TEMP/built/bin/pip" install --no-index dist/camy-"$V"-py3-none-manylinux_2_17_x86_64.*.whl
+          want=$(tar -xzOf "assets/camy_${V}_linux_amd64.tar.gz" camy | sha256sum | cut -d' ' -f1)
+          got=$(sha256sum "$RUNNER_TEMP/built/bin/camy" | cut -d' ' -f1)
+          [ "$want" = "$got" ] || { echo "::error::pip installed a binary that is not the tarball's"; exit 1; }
+          shown=$("$RUNNER_TEMP/built/bin/camy" --version | head -n 1)
+          case "$shown" in "camy v$V "*) echo "$shown" ;; *) echo "::error::the wheel runs as '$shown', not v$V"; exit 1 ;; esac
+
+      # The next two jobs use these exact files. Kept as long as the assets.
+      - name: Keep the wheels for the publish and check jobs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wheels-${{ needs.mirror.outputs.version }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+
+  # Published with PyPI trusted publishing, so the credential is this
+  # workflow's identity and every file carries an attestation. This job checks
+  # out nothing and runs no script of this repository. PyPI has no staging: a
+  # version is live the moment this job publishes it, and can never be uploaded
+  # again. Runs only when PYPI_PUBLISH is true, in the pypi environment, which
+  # the trusted publisher on pypi.org names; a required reviewer on that
+  # environment holds it for a person.
+  pypi:
+    needs: [mirror, pypi-build]
+    if: github.ref == 'refs/heads/main' && vars.PYPI_PUBLISH == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: pypi
+      url: https://pypi.org/project/camy/${{ needs.mirror.outputs.version }}/
+    permissions:
+      id-token: write
+    steps:
+      - name: Fetch the wheels the build job made
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: wheels-${{ needs.mirror.outputs.version }}
+          path: dist/
+
+      # Files PyPI already has are skipped by name, so a re-run after a
+      # failure, or a pypi_only run, publishes only what is missing. Whether
+      # the skipped files are these files is for pypi-check to say.
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: dist/
+          skip-existing: true
+          attestations: true
+
+  # Runs only after pypi published: a skipped or failed pypi skips it.
+  pypi-check:
+    needs: [mirror, pypi]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    env:
+      V: ${{ needs.mirror.outputs.version }}
+      PIP_DISABLE_PIP_VERSION_CHECK: "1"
+    steps:
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - name: Fetch the wheels the build job made
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: wheels-${{ needs.mirror.outputs.version }}
+          path: dist/
+
+      # The version alone proves nothing: skip-existing leaves files uploaded
+      # earlier in place. PyPI can take a moment to list new files, so a
+      # missing one is waited for; a different one never changes.
+      - name: PyPI serves these exact wheels
+        run: |
+          set -euo pipefail
+          n=0
+          while :; do
+            listing=$(curl -fsSL --proto '=https' --tlsv1.2 "https://pypi.org/pypi/camy/$V/json" || true)
+            missing=""
+            for f in dist/*.whl; do
+              name=${f##*/}
+              want=$(sha256sum "$f" | cut -d' ' -f1)
+              got=$(jq -r --arg name "$name" '.urls[] | select(.filename == $name) | .digests.sha256' <<< "$listing" || true)
+              if [ -z "$got" ]; then
+                missing="$missing $name"
+              elif [ "$got" != "$want" ]; then
+                echo "::error::PyPI holds different files under these names: $name is $got there and $want here. Either the files were uploaded earlier, or this build is from a different commit or zlib"; exit 1
+              fi
+            done
+            [ -n "$missing" ] || break
+            n=$((n + 1))
+            [ "$n" -lt 20 ] || { echo "::error::PyPI does not list these files after 10 minutes:$missing"; exit 1; }
+            sleep 30
+          done
+          # and nothing else: no file under this version that was not built here
+          listed=$(jq -r '.urls[].filename' <<< "$listing" | sort)
+          built=$(for f in dist/*.whl; do echo "${f##*/}"; done | sort)
+          [ "$listed" = "$built" ] || { echo "::error::PyPI lists other files for $V than the four built here:"; echo "$listed"; exit 1; }
+          echo "PyPI holds exactly these four wheels, each with the sha256 built here"
+
+      # pip reads another index page, which can also take a moment. It is given
+      # the digests of the wheels built here, so it installs one of them or
+      # nothing, and the binary it installed is compared before it is run.
+      - name: Install from PyPI and run it
+        run: |
+          set -euo pipefail
+          { printf 'camy==%s' "$V"; for f in dist/*.whl; do printf ' --hash=sha256:%s' "$(sha256sum "$f" | cut -d' ' -f1)"; done; echo; } > "$RUNNER_TEMP/camy.txt"
+          python3 -m venv "$RUNNER_TEMP/live"
+          n=0
+          until "$RUNNER_TEMP/live/bin/pip" install --no-cache-dir --require-hashes -r "$RUNNER_TEMP/camy.txt"; do
+            n=$((n + 1))
+            [ "$n" -lt 20 ] || { echo "::error::camy $V is not installable from PyPI after 10 minutes"; exit 1; }
+            sleep 30
+          done
+          want=$(unzip -p dist/camy-"$V"-py3-none-manylinux_2_17_x86_64.*.whl "camy-$V.data/scripts/camy" | sha256sum | cut -d' ' -f1)
+          got=$(sha256sum "$RUNNER_TEMP/live/bin/camy" | cut -d' ' -f1)
+          [ "$want" = "$got" ] || { echo "::error::pip installed a binary that is not the one in the wheel built here"; exit 1; }
+          shown=$("$RUNNER_TEMP/live/bin/camy" --version | head -n 1)
+          case "$shown" in "camy v$V "*) echo "$shown, from PyPI" ;; *) echo "::error::PyPI's camy runs as '$shown', not v$V"; exit 1 ;; esac

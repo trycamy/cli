@@ -40,14 +40,14 @@ the line under it.
 
 [`camy doctor`](reference/camy_doctor.md) runs its checks in this order.
 `path` appears only when the binary's directory isn't on `$PATH` — or, for
-an npm install, when no `camy` on `$PATH` leads back to it — `api` only
-when a key is stored, and `terminal` only when your terminal can't draw
+an npm, pip, pipx or uv install, when no `camy` on `$PATH` leads back to it
+— `api` only when a key is stored, and `terminal` only when your terminal can't draw
 inline images:
 
 | Check | What it verifies | Can fail the command? |
 | --- | --- | --- |
 | `binary` | The path of the running executable. | No — always ok |
-| `path` | Whether the binary's directory is on `$PATH` — or, for an npm install, whether some `camy` on `$PATH` leads back to it. Only shown when it isn't. | No — warning only |
+| `path` | Whether the binary's directory is on `$PATH` — or, for an npm, pip, pipx or uv install, whether some `camy` on `$PATH` leads back to it. Only shown when it isn't. | No — warning only |
 | `version` | The installed version and platform. | No — always ok |
 | `keychain` | A round-trip write/delete against your OS keychain. | No — warning only |
 | `auth` | Whether a key is stored, and whether the server still accepts it. | **Yes** |
@@ -660,8 +660,9 @@ directory.
 
 A Homebrew-managed `camy` is refused before any of this: `camy update`
 detects it and points you at `brew upgrade camy` instead. An npm-managed
-one is refused the same way, pointing at `npm update -g @camy/cli`;
-`camy uninstall` behaves the same for both. From 1.0.7, the `camy` inside
+one is refused the same way, pointing at `npm update -g @camy/cli`, and a
+pip, pipx or uv one points at that tool's own command;
+`camy uninstall` behaves the same for all of them. From 1.0.7, the `camy` inside
 `Camy.app` is refused too, with `this camy is part of the Camy app`; see
 [Camy for Mac](installation.md#camy-for-mac). `camy update --check` still
 works on any of them, and names what installs the new version. Only a binary that lives in
@@ -719,7 +720,8 @@ use `--channel`.
 
 If `camy` works when you type the full path but not as a bare command, its
 directory isn't on `PATH` for your shell. `camy doctor`'s `path` row catches
-this and names the directory to add.
+this and names the directory to add, or, for a pipx or uv install, the
+command that adds it.
 
 The installer already tries to wire it up (see
 [Installation](installation.md#the-one-line-installer)) by symlinking into a

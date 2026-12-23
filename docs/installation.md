@@ -12,7 +12,7 @@ working with [`camy doctor`](reference/camy_doctor.md).
 - FreeBSD, arm64 or amd64, from 1.0.7
 
 The one-line installer and a manual download cover every platform above.
-Homebrew and npm carry macOS and Linux on arm64 and amd64 only.
+Homebrew, npm and PyPI carry macOS and Linux on arm64 and amd64 only.
 
 On FreeBSD, commands Camy runs on your computer are refused unless you turn
 the local sandbox off, because camy has no OS sandbox for it yet.
@@ -173,6 +173,35 @@ install and point you at those, and `camy update --check` still reports
 what's out. Packages are published by this repository's
 own [release workflow](../.github/workflows/release-mirror.yml) from the
 channel's verified tarballs, with npm provenance.
+
+## pip, pipx and uv
+
+```bash
+uv tool install camy     # or: pipx install camy
+```
+
+`pip install camy` works too, inside a virtual environment, and `uvx camy`
+runs it without installing. The package is
+[camy on PyPI](https://pypi.org/project/camy/): one wheel per platform and
+no source package. Each wheel carries the binary from the signed release,
+byte for byte, and installs it as `camy` in the environment's `bin` folder,
+so nothing else is downloaded when you install.
+
+`camy update` and `camy uninstall` detect such an install and point you at
+the tool that made it, and `camy update --check` still reports what's out:
+
+| Installed with | Update | Remove |
+| --- | --- | --- |
+| `uv tool install camy` | `uv tool upgrade camy` | `uv tool uninstall camy` |
+| `pipx install camy` | `pipx upgrade camy` | `pipx uninstall camy` |
+| `pip install camy` | `pip install --upgrade camy` | `pip uninstall camy` |
+| `uvx camy` | `uvx camy@latest` | `uv cache prune`, then `uv cache clean camy` |
+
+`uv cache prune` clears every unused entry in uv's cache, not only camy's.
+
+Wheels are published by this repository's own
+[release workflow](../.github/workflows/release-mirror.yml) from the
+channel's verified tarballs, with PyPI attestations.
 
 ## Camy for Mac
 
@@ -341,9 +370,10 @@ camy update --check
 camy update --check --json
 ```
 
-`--check` works on a Homebrew or npm install too. After `camy v<version> is out`
-it names `brew upgrade camy` or `npm update -g @camy/cli` rather than
-`camy update installs it in place`.
+`--check` works on a Homebrew, npm, pip, pipx or uv install too. After
+`camy v<version> is out` it names that install's own command, such as
+`brew upgrade camy`, `npm update -g @camy/cli` or `uv tool upgrade camy`,
+rather than `camy update installs it in place`.
 
 Switch channels with `--channel`:
 
@@ -376,8 +406,8 @@ export CAMY_NO_UPDATE_NOTE=1
 
 `CAMY_NO_UPDATE_CHECK=1` is accepted as an alias of `CAMY_NO_UPDATE_NOTE=1`.
 The note never appears in `--json`/`--jq`/`--template` output, under
-`--quiet`, or when stderr isn't a terminal. On a Homebrew or npm install
-it names `brew upgrade camy` or `npm update -g @camy/cli`. When the
+`--quiet`, or when stderr isn't a terminal. On a Homebrew, npm, pip, pipx
+or uv install it names that install's own command. When the
 channel can't be reached, camy tries again an hour later rather than
 waiting until the next day.
 

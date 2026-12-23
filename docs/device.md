@@ -7,7 +7,7 @@ installing it, linking it, granting it scopes, and taking it back.
 
 You can link this Mac from any install of `camy`: `camy device enroll`, and
 linking as you sign in with `camy auth login`, work from the one-line
-installer, Homebrew, npm, or a downloaded tarball. Only `camy device install`,
+installer, Homebrew, npm, PyPI, or a downloaded tarball. Only `camy device install`,
 which runs the resident agent in the background, needs **Camy.app**, the
 notarized Mac application. The other installs carry the same binary and run
 every other command on this site, but a bare executable has no bundle

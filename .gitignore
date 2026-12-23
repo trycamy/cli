@@ -3,3 +3,5 @@
 # iCloud Drive conflict copies ("name 2.md"); never content
 * [0-9].*
 /npm/out/
+/python/dist/
+__pycache__/
