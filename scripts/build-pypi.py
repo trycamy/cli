@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import importlib.util
 import io
 import re
 import sys
@@ -35,6 +36,11 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+
+# The page PyPI shows is made from README.md (scripts/package-readme.py).
+_spec = importlib.util.spec_from_file_location("package_readme", ROOT / "scripts" / "package-readme.py")
+package_readme = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(package_readme)
 
 # tarball platform -> the wheel's platform tags. The binary is static, so one
 # Linux wheel serves glibc and musl; macOS 13 is the oldest the binary runs on.
@@ -49,21 +55,31 @@ METADATA = """\
 Metadata-Version: 2.4
 Name: camy
 Version: {version}
-Summary: Camy in your terminal: the same agent, memory, and cloud computer you use at camy.ai.
+Summary: Camy in your terminal: the same agent, memory, and cloud computer you use at camy.ai, as one binary you can pipe, script, and schedule.
 Author-email: CamyAI <support@camy.ai>
 License-Expression: LicenseRef-Camy-CLI
 License-File: LICENSE.md
 License-File: THIRD-PARTY-NOTICES.md
-Keywords: camy,cli,agent,terminal
+Keywords: camy,cli,terminal,agent,assistant,inbox,email,calendar,automation,approvals
+Classifier: Development Status :: 5 - Production/Stable
 Classifier: Environment :: Console
+Classifier: Intended Audience :: Developers
+Classifier: Intended Audience :: End Users/Desktop
 Classifier: Operating System :: MacOS
 Classifier: Operating System :: POSIX :: Linux
+Classifier: Programming Language :: Go
 Classifier: Programming Language :: Python :: 3
+Classifier: Topic :: Communications :: Email
+Classifier: Topic :: Office/Business :: Scheduling
+Classifier: Topic :: Software Development
+Classifier: Topic :: Utilities
 Requires-Python: >=3.9
 Description-Content-Type: text/markdown
 Project-URL: Homepage, https://camy.ai
 Project-URL: Documentation, https://github.com/trycamy/cli/tree/main/docs
 Project-URL: Changelog, https://github.com/trycamy/cli/blob/main/CHANGELOG.md
+Project-URL: Issues, https://github.com/trycamy/cli/issues
+Project-URL: Release notes, https://github.com/trycamy/cli/releases
 Project-URL: Source, https://github.com/trycamy/cli
 
 """
@@ -126,7 +142,10 @@ def wheel_files(version: str, tags: list[str], binary: bytes, notices: bytes) ->
     license_text = (ROOT / "LICENSE.md").read_text(encoding="utf-8")
     for old, new in LICENSE_LINKS.items():
         license_text = license_text.replace(old, new)
-    readme = (ROOT / "python" / "README.md").read_text(encoding="utf-8")
+    try:
+        readme = package_readme.build("pypi", version)
+    except package_readme.Unexpected as problem:
+        fail(str(problem))
     wheel = "Wheel-Version: 1.0\nGenerator: camy-build-pypi\nRoot-Is-Purelib: false\n" + "".join(
         f"Tag: py3-none-{tag}\n" for tag in tags)
     files = [

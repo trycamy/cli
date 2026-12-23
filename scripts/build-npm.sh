@@ -55,13 +55,15 @@ done
 
 dir="$OUT/camy"; mkdir -p "$dir/bin"
 cp "$ROOT/npm/camy/bin/camy.js" "$dir/bin/camy.js"; chmod 755 "$dir/bin/camy.js"
-cp "$ROOT/npm/camy/README.md" "$dir/README.md"; license "$dir/LICENSE.md"
+# The page npm shows is made from README.md (scripts/package-readme.py).
+python3 "$ROOT/scripts/package-readme.py" npm "$V" > "$dir/README.md"; license "$dir/LICENSE.md"
 cat > "$dir/package.json" <<JSON
 {
   "name": "@camy/cli",
   "version": "$V",
   "description": "Camy in your terminal: the same agent, memory, and cloud computer you use at camy.ai, as one binary you can pipe, script, and schedule.",
-  "keywords": ["camy", "cli", "agent", "terminal"],
+  "keywords": ["camy", "cli", "terminal", "agent", "assistant", "inbox", "email", "calendar", "automation", "approvals"],
+  "author": { "name": "CamyAI", "url": "https://camy.ai" },
   "repository": { "type": "git", "url": "git+https://github.com/trycamy/cli.git" },
   "homepage": "https://camy.ai",
   "license": "SEE LICENSE IN LICENSE.md",

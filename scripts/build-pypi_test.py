@@ -150,6 +150,8 @@ def main() -> None:
         check(second.returncode == 0 and all((work / "one" / w).read_bytes() == (work / "two" / w).read_bytes() for w in WHEELS),
               "a second build makes the same bytes")
 
+        page = subprocess.run([sys.executable, str(ROOT / "scripts" / "package-readme.py"), "pypi", V],
+                              capture_output=True, text=True).stdout
         for wheel, plat in zip(WHEELS, PLATFORMS):
             with zipfile.ZipFile(work / "one" / wheel) as archive:
                 names = archive.namelist()
@@ -163,8 +165,12 @@ def main() -> None:
                 check(all(line.endswith(",,") or line.rsplit(",", 2)[1] == digest(archive.read(line.rsplit(",", 2)[0])) for line in record),
                       f"{plat}: RECORD's digests are true")
                 meta = archive.read(f"camy-{V}.dist-info/METADATA").decode()
-                check(f"\nVersion: {V}\n" in meta and meta.endswith((ROOT / "python" / "README.md").read_text(encoding="utf-8")),
-                      f"{plat}: METADATA has the version and ends with python/README.md")
+                check(f"\nVersion: {V}\n" in meta and len(page) > 2000 and meta.endswith("\n\n" + page),
+                      f"{plat}: METADATA has the version and ends with the page text made from README.md")
+                head = meta[: -len(page)].splitlines()
+                check([sum(line.startswith(field) for line in head) for field in ("Classifier: ", "Project-URL: ")] == [12, 6]
+                      and len(next(line for line in head if line.startswith("Keywords: ")).split(",")) == 10,
+                      f"{plat}: METADATA has the twelve classifiers, six links and ten keywords")
 
         for label, kwargs, message in [
             ("a tarball that does not match the manifest", {"tamper": "linux_arm64"}, "checksum mismatch"),
