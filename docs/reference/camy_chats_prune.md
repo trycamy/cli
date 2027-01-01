@@ -6,6 +6,12 @@ Delete sessions with no messages (the current chat and agent chats are kept)
 camy chats prune [flags]
 ```
 
+### Examples
+
+```
+camy chats prune
+```
+
 ### Options
 
 ```

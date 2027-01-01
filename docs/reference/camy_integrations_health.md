@@ -1,9 +1,15 @@
 ## camy integrations health
 
-Shallow health across providers
+Whether each connected account is working
 
 ```
 camy integrations health [PROVIDER] [flags]
+```
+
+### Examples
+
+```
+camy integrations health google   camy integrations health lists them all
 ```
 
 ### Options

@@ -12,11 +12,12 @@ camy config list --show-origin
 ```
 
 ```text
-api_url = https://api.camy.ai	default
-color = auto	default
-editor = vi	default
-pager = less -FRX	default
-default_profile = default	default
+  api_url = https://api.camy.ai	default
+  color = auto	default
+  theme = app (midnight)	default
+  editor = vi	default
+  pager = less -FRX	default
+  default_profile = default	default
 ```
 
 The second column is the rung the value came from. This page covers where
@@ -31,8 +32,10 @@ falls back to defaults under your home directory otherwise. For these
 three directories it uses an XDG variable only when its value is an
 absolute path; a relative value is ignored and the default under your home
 directory is used instead. If that leaves any of them without an absolute
-path, because `HOME` itself is not one, every command stops with an error
-asking you to set `HOME` (or all three XDG variables) to an absolute path.
+path, because `HOME` itself is not one, commands stop with an error asking
+you to set `HOME` (or all three XDG variables) to an absolute path. Only
+`camy crisis`, `camy version`, `camy help`, `camy docs`, `camy completion`
+and any command's `--help` still run.
 
 | What | Default path | XDG override |
 |---|---|---|
@@ -49,7 +52,9 @@ one profile:
 - the local bridge's trust store (`local_trust.json`)
 - granted scopes and key expiry
 - the last chat id and the chat mode
-- the update-check stamp
+- the update-check stamp, and the newest signed statement camy has verified
+  that the [update channel is current](verifying-releases.md#is-this-the-newest-release)
+- the theme camy last saw in the Camy app
 - when `camy` last checked for a Terms of Service and Privacy Policy
   notice, and which notice you have read with
   [camy legal notice](reference/camy_legal_notice.md)
@@ -75,12 +80,13 @@ Where your key is actually stored (keychain vs. file fallback), and how
 
 ## config.toml
 
-`config.toml` holds five top-level settings, an `[aliases]` table, and one
+`config.toml` holds six top-level settings, an `[aliases]` table, and one
 `[profile.<name>]` table per profile:
 
 ```toml
 api_url = "https://api.camy.ai"
 color = "auto"
+theme = "app"
 editor = "vim"
 pager = "less -FRX"
 default_profile = "work"
@@ -97,14 +103,15 @@ editor = "code --wait"
 |---|---|---|
 | `api_url` | The API origin `camy` talks to. Must be an `https://` address; plain `http://` is allowed only for a local address such as `localhost` or `127.0.0.1`. | `https://api.camy.ai` |
 | `color` | `auto`, `always`, `never`, or `off`. Only `never` and `off` change anything — they turn color off everywhere; `always` is accepted but does not force color on (use `--color always` or `FORCE_COLOR` for that). See [Terminal output and accessibility](terminal.md). | `auto` |
+| `theme` | `app`, or the name of one theme to keep. `app` follows the theme picked in the Camy app; see [Themes](terminal.md#themes). | `app` |
 | `editor` | The command used to open files interactively — `camy config edit` and any other `--edit` flow. A program name or an absolute path, then plain arguments; see below. | `vi` |
 | `pager` | The command output is piped through when paging applies. Set it to `off` (or `cat`) to disable paging permanently — the persistent form of `--no-pager`. A program name or an absolute path, then plain arguments; see below. | `less -FRX` |
 | `default_profile` | Which `[profile.<name>]` table is active when nothing else picks one. Must be a plain profile name; see [Profiles](#profiles). | `default` |
 | `aliases` | A table of user-defined shorthands; see [Aliases](#aliases) below. | — |
 | `profile.<name>` | Per-profile overrides for `api_url`, `editor`, and `pager`. A profile doesn't need a table here to exist — see [Profiles](#profiles). | — |
 
-Only `api_url`, `color`, `editor`, `pager`, and `default_profile` are
-settings `camy config` knows how to read and write. `aliases` are managed
+Only `api_url`, `color`, `theme`, `editor`, `pager`, and `default_profile`
+are settings `camy config` knows how to read and write. `aliases` are managed
 with `camy alias` instead, and no command writes a `[profile.<name>]` table
 at all.
 
@@ -121,11 +128,48 @@ example:
 camy config set editor "code --wait"
 ```
 
-Hand-written comments in `config.toml` survive as long as you only edit the
-file with `camy config edit` or a text editor. `camy config set`, `camy
-config unset`, `camy profile use`, `camy alias set`, and a successful `camy
-alias rm` all rewrite the file by re-encoding it, which does not preserve
-comments. A failed `alias rm` leaves the file untouched.
+### Changing a setting keeps your comments
+
+`camy config set`, `camy config unset`, `camy profile use`, `camy alias set`
+and `camy alias rm` change only the setting's own line. Your comments, blank
+lines and the order of the file stay as they are. A file laid out in a way
+camy can't edit line by line is written out whole instead: every value is
+kept, but its comments are not. A failed `alias rm` leaves the file
+untouched.
+
+Two `camy` commands saving at the same moment take turns, so neither loses
+the other's change. One that waits too long gives up with
+`another camy is saving the same file right now. Try again` (exit 1).
+
+A key, value or name camy can't use is a usage error (exit 2). A file it
+can't write exits 1, with the reason, as in
+`your settings in <path> weren't saved: the disk is full`. Either way,
+nothing in the file changes.
+
+### When `config.toml` has a mistake
+
+A mistake in `config.toml`, or a `CAMY_PROFILE` or `CAMY_API_URL` that camy
+can't use, stops most commands, since they would otherwise run against an
+account or an address you didn't mean. The commands you need to repair it,
+and the ones that must always work, run without your settings:
+
+- `camy config edit`, `camy config set` and `camy config unset`
+- `camy alias rm` and `camy profile use`
+- `camy crisis` and `camy stop`
+- `camy version`, `camy help`, `camy docs` and `camy completion`
+- any command with `--help`
+
+Each says so first, on stderr:
+
+```text
+camy: your settings file has a mistake on line 4, so this command runs without
+      your settings
+      camy config edit opens it
+```
+
+`camy config set KEY VALUE` on the very setting whose line is wrong
+replaces that line, which repairs the file. While any other mistake is
+there, `config set` and `config unset` change nothing and name the file.
 
 ## Precedence
 
@@ -159,7 +203,8 @@ CAMY_API_URL=https://api.example.com camy config get api_url --show-origin
 https://api.example.com	env
 ```
 
-Not every setting has a flag or an env rung. `editor` has no dedicated
+Not every setting has a flag or an env rung. `theme` has neither, and no
+profile rung: it is one value for every profile. `editor` has no dedicated
 flag. `pager`'s config-ladder value has no env rung at all — the
 `CAMY_PAGER` variable works differently, described under
 [Environment variables](#environment-variables) below.
@@ -181,7 +226,9 @@ Which profile is active is itself resolved by a shorter ladder: the
 A bad `api_url`, one that isn't an `https://` address or `http://` to a
 local address, behaves differently depending on where it comes from. A bad
 `--api-url` flag or `CAMY_API_URL` value is a hard error: `camy` refuses to
-run and exits with a usage error (2).
+run and exits with a usage error (2). `camy crisis` and `camy stop` run
+anyway, and with a bad `CAMY_API_URL` so do the other commands listed under
+[When `config.toml` has a mistake](#when-configtoml-has-a-mistake).
 
 A bad `api_url` sitting in `config.toml` or a profile table is not. `camy`
 ignores it, falls back to the built-in default, and prints a warning — once
@@ -193,10 +240,9 @@ ignored and `default` is used, but `camy config get` and `camy config list`
 still print the value written in `config.toml`, with origin `config`. Fix
 it with `camy profile use NAME`.
 
-That asymmetry is deliberate. The config ladder is resolved before every
-command runs, including `camy config set` itself, so a hard failure there
-would lock `camy config set` and `camy config edit` out of repairing the
-file.
+That asymmetry is deliberate. A flag or a variable is fixed on the next
+command line, while a bad value in the file would stop every command until
+you edited it.
 
 ## Where your key is sent
 
@@ -246,7 +292,7 @@ camy config list --json
 | [camy config list](reference/camy_config_list.md) | Print every settable key's effective value. `--show-origin` appends origins; `--json` emits an array of `{"key", "value", "origin"}`. |
 | [camy config edit](reference/camy_config_edit.md) | Open `config.toml` in the resolved `editor` (`$EDITOR`, then the `editor` setting, then `vi`). Interactive only — refuses under `--no-input` with a hint to use `config set` in scripts. On a machine with no `config.toml` yet, it creates one containing `color = "auto"` so the editor has a file to open — after which `camy config get color --show-origin` reports `config` instead of `default`. |
 
-`config get` and `config set` only recognize the five keys listed above; an
+`config get` and `config set` only recognize the six keys listed above; an
 unknown key is a usage error. `config get` and `config list` show the
 active profile's resolved value; pass the global `--profile NAME` to read
 another profile's settings without changing your default.
@@ -284,12 +330,12 @@ camy profile list
 ```
 
 ```text
-  default
-  personal
-✓ work
+    default
+    personal
+  ✓ work
 
-  camy profile use NAME · switches the default
-  camy auth login --profile NAME · adds one
+  camy profile use NAME           switches the default
+  camy auth login --profile NAME  adds one
 ```
 
 [camy profile list](reference/camy_profile_list.md), or bare
@@ -307,12 +353,15 @@ which profile the invocation uses, but not which row is marked. With
 ### Switch profiles
 
 [camy profile use NAME](reference/camy_profile_use.md) persists `NAME` as
-`default_profile` in `config.toml`. It does not itself check that a
-`[profile.NAME]` table exists, and a profile doesn't need one.
+`default_profile` in `config.toml`. `NAME` must be a profile this computer
+has, one that `camy profile list` shows. Any other name is a usage error
+(exit 2), `no profile named "NAME": camy profile list shows yours`, and
+nothing is saved. To switch to a new profile, sign in to it first with
+`camy auth login --profile NAME`.
 
 A command that needs a key, run under a profile this computer doesn't have,
-named with `--profile`, `CAMY_PROFILE`, or `default_profile`, stops with
-`no profile named "NAME": camy auth status lists yours` (exit 3).
+named with `--profile`, `CAMY_PROFILE`, or `default_profile`, stops with the
+same sentence (exit 3).
 
 To use a profile for a single command without switching your default:
 
@@ -339,6 +388,13 @@ with any other name stops with an error, `camy profile use` and
 `default`. If you used a name outside this rule, pick a plain name and sign
 in under it with `camy auth login --profile NAME`.
 
+Two more names are refused:
+
+- One that ends in `.device`. camy keeps that ending for a linked
+  computer's own key.
+- One that differs only in capitals from a profile you already have, such
+  as `Work` beside `work`. Use the name as it is: the message gives it.
+
 See [Authentication](authentication.md) for how credentials are stored per
 profile.
 
@@ -358,6 +414,7 @@ name.
 
 [camy alias set NAME EXPANSION...](reference/camy_alias_set.md) refuses to
 shadow a real command name — `camy alias set inbox foo` is a usage error.
+A name is one word, with no spaces or hidden characters.
 [camy alias rm NAME](reference/camy_alias_rm.md) errors if no such alias
 exists.
 
@@ -389,9 +446,9 @@ and `--no-input` in more depth.
 | Flag | Env equivalent | Effect |
 |---|---|---|
 | `--json` | — | Machine output: stable JSON or NDJSON streams. Errors come back as a JSON object on stderr, including an unknown or mistyped flag, wherever `--json` sits on the line. |
-| `--jq EXPR` | — | Filter `--json` output with a built-in jq expression. |
-| `--template TEXT` | — | Format `--json` output with a Go template. |
-| `--raw` | — | With `--json` on a listing, print the endpoint's own body instead of the normalized array. [Scripting with camy](scripting.md) lists the exceptions. |
+| `--jq EXPR` | — | Filter `--json` output with a built-in jq expression. One that doesn't parse stops the command before it does anything (exit 2). |
+| `--template TEXT` | — | Format `--json` output with a Go template. One that doesn't parse stops the command before it does anything (exit 2). |
+| `--raw` | — | With `--json` on a listing, print camy.ai's own object, with its counts and paging fields, instead of the normalized array. [Scripting with camy](scripting.md) lists the exceptions. |
 | `--ids hex` | — | Print the pre-1.0.3 eight-character ids in human output instead of typed short ids. A compatibility flag; don't build new scripts on it. |
 | `-q`, `--quiet` | — | Suppress non-data stderr chrome, including the notes `camy` prints before a command starts. |
 | `-v`, `--verbose` | — | Print one line on stderr for each API request most commands make, with the method, path, status, time taken and request ID. `camy api`, file uploads and downloads, and streamed chat and terminal sessions print none. Also shows where the active API key came from. |

@@ -16,6 +16,12 @@ the same way you already do for `camy canvas restore` or
 camy feed act ID ACTION_ID [flags]
 ```
 
+### Examples
+
+```
+camy feed act fd_0a4f approve
+```
+
 ### Options
 
 ```

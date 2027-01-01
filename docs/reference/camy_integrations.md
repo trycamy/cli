@@ -6,6 +6,12 @@ Connected accounts, with health
 camy integrations [flags]
 ```
 
+### Examples
+
+```
+camy integrations
+```
+
 ### Options
 
 ```
@@ -45,5 +51,5 @@ camy integrations [flags]
 
 * [camy](camy.md)	 - Camy in your terminal — the same agent, memory, and cloud computer you run at camy.ai
 * [camy integrations connect](camy_integrations_connect.md)	 - Connect an account — a link opens, you sign in there, camy waits
-* [camy integrations health](camy_integrations_health.md)	 - Shallow health across providers
+* [camy integrations health](camy_integrations_health.md)	 - Whether each connected account is working
 

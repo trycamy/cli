@@ -6,6 +6,12 @@ Resume a paused connection
 camy connectors resume NAME [flags]
 ```
 
+### Examples
+
+```
+camy connectors resume slack
+```
+
 ### Options
 
 ```

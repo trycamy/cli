@@ -1,9 +1,15 @@
 ## camy chats export
 
-Portable markdown to stdout
+Print a chat as markdown
 
 ```
 camy chats export ID [flags]
+```
+
+### Examples
+
+```
+camy chats export ch_0a4f
 ```
 
 ### Options

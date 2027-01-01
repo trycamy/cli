@@ -1,9 +1,15 @@
 ## camy inbox unsubscribe
 
-Act on the email's List-Unsubscribe — one-click/mailto run server-side, link prints the URL
+Unsubscribe from the sender; prints the link when it takes a click
 
 ```
 camy inbox unsubscribe ID [flags]
+```
+
+### Examples
+
+```
+camy inbox unsubscribe em_7f31
 ```
 
 ### Options

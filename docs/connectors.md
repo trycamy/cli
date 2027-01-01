@@ -55,6 +55,10 @@ sign in to one again after it expired, from the terminal, run
 on camy.ai. Servers that run on this machine are not wired into the CLI
 yet.
 
+Name an app Camy signs in to itself, as in `camy connectors add github`,
+and the command exits 2 with `github is built in, so there is nothing to add`
+and the `camy integrations connect` command that signs it in.
+
 ## Review what changed
 
 ```bash
@@ -84,6 +88,11 @@ With `--yes` or `--force`, `--json` approves the server's current tools
 and prints the connection as camy.ai returns it. On a server with nothing
 to review, `--json` prints the connection as listed and approves nothing.
 
+If Camy finds changes you haven't seen while you approve, nothing is approved:
+`review` exits 1 with
+`nothing is approved yet: Camy only now read what changed in Linear`, with
+`--yes` too. Run it again to see them, and it asks.
+
 ## Check, pause, resume, remove
 
 ```bash
@@ -107,7 +116,7 @@ Run the command again with the id.
 `check` tests the connection now and prints what it found:
 
 ```text
-✓ Gmail — checked · connected · me@example.com
+✓ Gmail — checked · connected · me@mail.example
 ```
 
 When the connection isn't working, the line says so, as in
@@ -120,15 +129,20 @@ refuses with exit 2 and points you at `camy connectors review`, rather than
 approve changes you haven't seen.
 
 `pause` stops anything from running through it while keeping its rules;
-`resume` reverses that. `remove` takes it away. Like `check` and a `review`
+`resume` reverses that. `remove` takes it away, after
+[asking first](#removing-a-server). Like `check` and a `review`
 approval, `pause` and `resume` print what the connection is now: `resume`
 on a server that wasn't paused says `wasn't paused; nothing to resume`, and
 one that resumed but doesn't answer says `resumed, but unreachable`.
 
 When `check` or a `review` approval can't read a tool server's tools
 (the server doesn't answer, say), the command exits 1 with the reason,
-such as `Couldn't reach the app.`, and the hint
+such as `Couldn't reach the app.` or
+`couldn't finish reading Linear's tools — camy.ai may not have reached it`,
+and the hint
 `camy connectors list shows Linear's status · try again in a moment`.
+Under `--json`, a `review` approval that got an
+answer from camy.ai prints the connection before it exits 1.
 `resume` finishes in that case and reports `resumed, but unreachable`; it
 exits 1 only when camy.ai itself fails.
 
@@ -136,18 +150,30 @@ exits 1 only when camy.ai itself fails.
 you signed in with can't be paused or removed here; camy.ai refuses, and
 you disconnect it from its own row in Settings → Connections on camy.ai.
 
-Removing a server asks you to confirm it's you first:
+### Removing a server
+
+`remove` asks before it sends anything, by the connection's own name:
+
+```text
+remove Linear? [y/N]
+```
+
+Anything but yes exits 8 with `nothing done`. `--force` skips the question.
+Under `--no-input`, or with no terminal to ask on, `remove` without `--force`
+exits 2 with `remove Linear needs confirmation`.
+
+camy.ai then asks you to confirm it's you, with `--force` too:
 
 ```text
 Removing Linear needs a fresh check that it's you.
 authenticator code (Enter to get a code by email):
 ```
 
-Type a code from your authenticator app, or press Enter and Camy emails a
-code to your account's address, then type that one. A code that doesn't
-match leaves the server connected and exits 3. Under `--no-input`, or with
-no terminal to type into, `remove` refuses, also with exit 3; you can
-remove the server from Settings → Connections on camy.ai instead.
+Type a code from your authenticator app, or press Enter and Camy emails a code
+to your account's address, then type that one. A code that doesn't match
+leaves the server connected and exits 3. With `--force` under `--no-input`, or
+with no terminal to type into, `remove` refuses at this step, also with exit
+3; you can remove the server from Settings → Connections on camy.ai instead.
 
 ## See also
 

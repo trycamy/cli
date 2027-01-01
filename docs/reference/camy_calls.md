@@ -1,6 +1,6 @@
 ## camy calls
 
-your call history, searchable by what was said
+your call history, and what each call was about
 
 ```
 camy calls [flags]
@@ -9,8 +9,9 @@ camy calls [flags]
 ### Examples
 
 ```
-camy calls search "the plumber"   every call where that was said
-camy calls search X --filter need_you   only the ones waiting on you
+camy calls                       your calls, newest first
+camy calls show cl_3f2a          what was said on one of them
+camy calls --filter need_you     only the ones waiting on you
 ```
 
 ### Options
@@ -19,6 +20,7 @@ camy calls search X --filter need_you   only the ones waiting on you
       --filter string   all|need_you|messages|handled|spam
   -h, --help            help for calls
   -L, --limit int       page size (default 25, most recent first) (default 25)
+      --offset int      skip this many calls (the next page: --offset LIMIT)
 ```
 
 ### Options inherited from parent commands
@@ -53,5 +55,5 @@ camy calls search X --filter need_you   only the ones waiting on you
 ### SEE ALSO
 
 * [camy](camy.md)	 - Camy in your terminal — the same agent, memory, and cloud computer you run at camy.ai
-* [camy calls search](camy_calls_search.md)	 - Find a call by what was said
+* [camy calls show](camy_calls_show.md)	 - One call: what was said, and what came of it
 

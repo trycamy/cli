@@ -1,9 +1,15 @@
 ## camy device status
 
-This Mac's link to Camy — state, mode, scopes, last contact
+This Mac's link to Camy: what it may touch, and when it last connected
 
 ```
 camy device status [flags]
+```
+
+### Examples
+
+```
+camy device status
 ```
 
 ### Options
@@ -43,5 +49,5 @@ camy device status [flags]
 
 ### SEE ALSO
 
-* [camy device](camy_device.md)	 - Link this computer to your Camy account and run as a resident agent
+* [camy device](camy_device.md)	 - Link this computer to your Camy account, and answer what Camy asks to use on it
 

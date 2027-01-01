@@ -6,6 +6,12 @@ Create an alias
 camy alias set NAME EXPANSION... [flags]
 ```
 
+### Examples
+
+```
+camy alias set morning status   camy morning now runs camy status
+```
+
 ### Options
 
 ```

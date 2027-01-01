@@ -91,16 +91,32 @@ See [`camy vm exec`](reference/camy_vm_exec.md) for the full flag reference.
 ### The `workspace:exec` scope
 
 `camy vm exec` and [`camy vm shell`](#camy-vm-shell) need a key with the
-`workspace:exec` scope. `camy auth login` asks for it by default, so the key
-it gives this terminal has it. A key minted before that scope existed
-doesn't, and is refused with `this key lacks a required scope` and a hint to
-run `camy auth login` again: `vm exec` exits 255, as it does for all of
-camy's own failures, and `vm shell` exits 3.
+`workspace:exec` scope, which the key from a plain `camy auth login` doesn't
+have. The first time you run either one in a terminal, camy asks you once in
+your browser to let this terminal run commands, and then carries on by
+itself. Later commands don't ask, for as long as the key lasts. See
+[When a command needs another permission](authentication.md#when-a-command-needs-another-permission).
 
-You can check before you run anything. When camy can tell that your key
-lacks the scope, [`camy auth status`](reference/camy_auth_status.md) and
-[`camy doctor`](reference/camy_doctor.md) say
-`this key can't run commands on your cloud computer; run camy auth login to add that`.
+If you turn the ask down or nobody answers it, nothing runs. `vm exec` exits
+255, as it does for all of camy's own failures; `vm shell` exits 8 when you
+turn it down and 1 when nobody answers.
+
+In a script, or with `CAMY_API_KEY`, there is nobody to ask, so a key
+without the scope is refused. `vm exec` exits 255, and `vm shell` exits 3, for
+example:
+
+```text
+camy: this key can read and chat — running a command needs workspace:exec
+      camy auth login --scopes +workspace:exec adds it
+```
+
+Starting a stopped workspace is covered by another scope, `computer:write`.
+If the key lacks that one too, camy asks for it separately when `vm exec` has
+a workspace to start.
+
+To use `camy vm exec` from a script with this terminal's key, add both once
+first, with `camy auth login --scopes +workspace:exec,+computer:write`.
+[`camy auth status`](reference/camy_auth_status.md) shows what the key can do.
 
 ### Waking a stopped workspace
 
@@ -108,19 +124,21 @@ Before running the command, `camy vm exec` checks whether the workspace is
 running. If it is not, and you passed `--no-wake`, the command exits
 immediately without starting anything.
 
-Otherwise it prints `waking your workspace… (this can take a few minutes)`
-and starts the workspace the way [`camy vm start`](#camy-vm-start) does,
-waiting up to 30 minutes for it to be ready. A workspace that is already
-stopping, starting or being provisioned is waited out rather than started a
-second time. Only then does your command run, with its whole `--timeout` to
-itself. If the start is refused (you're out of credits, for example), the
-command never runs and `vm exec` exits 255 with the reason.
+Otherwise it says what that costs, for example
+`starting your workspace: 15 credits an hour while it runs. It can take a few minutes`
+(or only that it uses credits, when camy can't read the rate), and starts the
+workspace the way [`camy vm start`](#camy-vm-start) does, waiting for it to be
+ready. A workspace that is already stopping, starting or being provisioned is
+waited out rather than started a second time. Only then does your command run,
+with its whole `--timeout` to itself. If the start is refused (you're out of
+credits, for example), the command never runs and `vm exec` exits 255 with the
+reason.
 
 When camy knows this terminal's key lacks the
-[`workspace:exec` scope](#the-workspaceexec-scope), it refuses before waking
-anything, so that key doesn't pay for a boot. With `CAMY_API_KEY`, or a key
-whose scopes weren't recorded when you signed in, camy can't tell. The
-workspace is woken, and then the command is refused.
+[`workspace:exec` scope](#the-workspaceexec-scope), it asks you for it, or
+refuses, before waking anything, so you don't pay for a boot that runs
+nothing. With `CAMY_API_KEY`, or another key camy can't check first, a refused
+command may still start the workspace.
 
 `camy vm exec` never creates a workspace. If you don't have one at all, it
 exits 255 with `you don't have a workspace yet — exec won't create one` and
@@ -140,9 +158,9 @@ run once the workspace is back.
 | Exit code | Meaning |
 |---|---|
 | 0-254 | the remote command's own exit code, mirrored exactly |
-| 2 | usage error caught before any network call: `--vm` given, a non-zero `--timeout` outside 1-3600 (`--timeout 0` means the same as omitting the flag), or a command over 4,096 characters; or a `--jq` / `--template` that doesn't parse, caught only after the command has run |
+| 2 | usage error caught before any network call: `--vm` given, a non-zero `--timeout` outside 1-3600 (`--timeout 0` means the same as omitting the flag), a command over 4,096 characters, or a `--jq` / `--template` that doesn't parse |
 | 7 | `--no-wake` was set and the workspace is stopped, stopping, starting or being provisioned |
-| 255 | camy's own failure — not a remote exit code: not signed in, the workspace was unreachable, you have no workspace or it is mid-resize, it couldn't be woken, the key lacks `workspace:exec`, the service turned the command down, the command outlived `--timeout`, no exit code came back, or the workspace agent itself failed |
+| 255 | camy's own failure — not a remote exit code: not signed in, the workspace was unreachable, you have no workspace or it is mid-resize, it couldn't be woken, the key lacks `workspace:exec` and you didn't allow it, the service turned the command down, the command outlived `--timeout`, no exit code came back, or the workspace agent itself failed |
 
 The mirrored code drives your own shell, so a local follow-up chains off it:
 
@@ -153,15 +171,14 @@ camy vm exec -- pytest -q && echo green
 A remote command that exits 255 or higher is reported as 254, so a mirrored
 code can never be mistaken for camy's own 255.
 
-The workspace stops a command a few seconds before `--timeout` (120 seconds
-when you leave it out): about five seconds early, and after one second for a
-limit of six or less. camy then exits 255 with `timed out after 120s`, naming
-the limit you set. Whatever output came back is still printed. A command that
-exits 124 by its own choice well inside the limit, such as
-`timeout 30 ./flaky.sh` under the default 120, is not taken for a timeout:
-its 124 is mirrored like any other code. A result that comes back with no
-exit code at all is never read as success either; camy exits 255 with
-`no exit code from the workspace`.
+The workspace stops a command shortly before `--timeout` (120 seconds when you
+leave it out; time you spend allowing a permission in the browser doesn't
+count). camy then exits 255 with `timed out after 120s`, naming the limit you
+set. Whatever output came back is still printed. A command that exits 124 by
+its own choice well inside the limit, such as `timeout 30 ./flaky.sh` under
+the default 120, is not taken for a timeout: its 124 is mirrored like any
+other code. A result that comes back with no exit code at all is never read as
+success either; camy exits 255 with `no exit code from the workspace`.
 
 A mirrored nonzero exit code (1-254) is not treated as a camy error: camy adds
 no error message of its own, because the remote command already said what it
@@ -176,9 +193,7 @@ command or see it finish" (255).
 The pre-flight refusals above are the exception: exits 2 and 7 come from camy
 before the remote command runs, and they look the same to `$?` as a remote
 command exiting 2 or 7. They are distinguishable by the `camy:` error line on
-stderr, which mirrored codes never print. One 2 comes after the run: a `--jq`
-or `--template` that doesn't parse is caught only when the result is rendered,
-once the remote command has already run.
+stderr, which mirrored codes never print.
 
 Whenever the remote command's own exit code is mirrored (0-254), `vm exec`
 prints one line to stderr — `exit N — mirrored to your shell`, including
@@ -237,9 +252,24 @@ it from an interactive session, not from a script or a pipe (use
 
 The shell connects only to a running workspace and never starts one, so run
 [`camy vm start`](#camy-vm-start) first. It also needs a key with the
-[`workspace:exec` scope](#the-workspaceexec-scope). Whatever you type or
-paste reaches the remote shell byte for byte; only a window resize travels
-as a control message.
+[`workspace:exec` scope](#the-workspaceexec-scope), which camy asks for in
+your browser the first time. Whatever you type or paste reaches the remote
+shell byte for byte; only a window resize travels as a control message.
+
+camy.ai can also want a fresh check that it's you before it opens a shell.
+Right after you allow the permission in your browser, it may not ask. Otherwise
+camy asks for a code: your authenticator's, or press Enter to have one emailed
+to your account:
+
+```text
+  Opening a shell needs a fresh check that it's you.
+  authenticator code (Enter to get a code by email):
+```
+
+A mistyped code gets one more try. After that camy exits 3 with
+`that code didn't confirm it's you`, and no shell opens. With `--no-input`,
+when a code is needed, nobody is asked, so it exits 3 with
+`opening a shell needs you to confirm it's you`.
 
 Exit the session the way you'd exit any shell: `exit` or Ctrl-D. Ctrl-C inside
 the session goes to the remote shell, the way it would over ssh — it
@@ -257,11 +287,13 @@ A signal sent to the camy process from outside (SIGINT, SIGTERM) or a terminal
 hangup unwinds the session cleanly, restoring your local terminal to normal
 (non-raw) mode.
 
-A dropped network connection does not end `camy vm shell`: it redials in
-place instead of exiting. A reconnect opens a new shell and says so —
-nothing from the old session carries over, including anything you typed as
-it dropped or while it reconnected, which is thrown away rather than run in
-the new shell, so retype it once you're back.
+If the connection drops, camy reconnects when it can. A reconnect opens a new
+shell and says so — nothing from the old session carries over, including
+anything you typed as it dropped or while it reconnected, which is thrown away
+rather than run in the new shell, so retype it once you're back. When a new
+shell needs a code, camy exits 3 with
+`connection lost — a new shell needs a code from you`; run `camy vm shell`
+again.
 
 A connection that keeps dropping is not given up on. After ten reconnects
 within five minutes, camy waits a little before each further try, longer
@@ -307,6 +339,12 @@ See [`camy vm shell`](reference/camy_vm_shell.md).
 
 ## Lifecycle
 
+`camy vm start` and `camy vm stop` change the workspace, which the
+`computer:write` scope covers. A key from a plain `camy auth login` reads and
+chats, so the first of them
+[asks you once in your browser](authentication.md#when-a-command-needs-another-permission).
+In a script there is nobody to ask, and the command is refused with exit 3.
+
 When the service turns `start`, `stop`, `exec` or `apps` down with a sentence
 of its own (for `start`, a resize still in progress), camy prints that
 sentence as the error: exit 255 for `exec`, exit 1 for the others. When the
@@ -323,9 +361,8 @@ camy vm status
 ```
 
 Reports whether the workspace is running. Human output opens with one line:
-a status dot, the workspace's state, and its instance id. Under it come a
-`size` row and an `address` row when the service reports them, then the
-commands that apply next: `camy vm exec`, `shell`, `apps` and `stop` while it
+a status dot and the workspace's state. Under it comes a `size` row when camy
+can read the size, then the commands that apply next: `camy vm exec`, `shell`, `apps` and `stop` while it
 runs; a pointer to set one up in the Camy app or at camy.ai, and
 `camy vm sizes`, when you have no workspace or its instance was terminated;
 `camy vm status` again while a resize is in progress, since the workspace
@@ -333,10 +370,8 @@ restarts on its own; and `camy vm start` and `camy vm sizes` otherwise.
 
 The `size` row names the workspace's size tier, the same name `camy vm ls`
 and `camy vm sizes` use, and, when camy can read it, what it costs per hour,
-for example `plus · 15 credits/h`. camy reads the tier while the workspace
-is running or being resized; otherwise, or when it can't read it, the row
-shows the machine's instance type instead. The address is the workspace's public IP.
-`--json` returns the server's status object as-is. See
+for example `plus · 15 credits/h`. It is there for a stopped workspace too.
+For `--json`, see [`--json` output](#--json-output). See
 [`camy vm status`](reference/camy_vm_status.md).
 
 ### `camy vm start`
@@ -359,10 +394,23 @@ tells you where it got to. The same ceiling applies to `stop`. See
 camy vm stop
 ```
 
-Suspends the workspace. Its disk is preserved; nothing is deleted. This asks
-for confirmation first (skip it with `--force` in a script). The stop itself
-is asynchronous, so use `camy vm status` afterward to confirm it happened. See
-[`camy vm stop`](reference/camy_vm_stop.md).
+Suspends the workspace. Its disk is preserved; nothing is deleted. When there
+is something to stop, this asks for confirmation first (skip it with `--force`
+in a script); answering no exits 8 and stops nothing. The stop itself is
+asynchronous, so use `camy vm status` afterward to confirm it happened.
+
+A workspace that was stopped already says `already stopped` and exits 0. When
+the workspace wasn't stopped, camy says so and exits 7, so a script doesn't
+take it for stopped while it is still using credits:
+
+| State | camy prints |
+|---|---|
+| still starting | `The workspace is still starting, so it wasn't stopped.` |
+| still being set up | `The workspace is still being set up, so it wasn't stopped.` |
+| anything else | `The workspace wasn't stopped. camy vm status says what it is doing.` |
+
+With `--json`, camy.ai's answer is printed first, and the exit code is the
+same. See [`camy vm stop`](reference/camy_vm_stop.md).
 
 ### `camy vm provision`
 
@@ -438,11 +486,10 @@ camy vm sizes
 Lists every workspace size tier with its vCPUs, memory, disk and credits per
 hour (blank when the service reports none).
 
-The tier your workspace is running right now is marked `running now`. When
-the service says a tier isn't available on your plan, that row is marked
-`not on your plan`. The default tier is labelled `the default` unless one of
-those marks applies. When no workspace is running, nothing is marked
-`running now`.
+The tier your workspace has is marked `yours`, with the workspace's state, for
+example `yours · running` or `yours · stopped`. When the service says a tier
+isn't available on your plan, that row is marked `not on your plan`. When you have no workspace, the default tier is labelled
+`the default`, unless it isn't on your plan.
 
 When the service reports it, a closing `gpu` line names the GPU add-on, says
 whether you can add it, and gives what it adds per hour:
@@ -478,16 +525,11 @@ so move it there. See [`camy vm resize`](reference/camy_vm_resize.md).
 
 ### `--json` output
 
-`status`, `start`, `stop`, `ls`, `apps`, `url` and `sizes` return the
-server's object as-is under `--json`, with one shape change: `vm ls` unwraps
-the server's envelope and prints a plain JSON array of VM rows. `provision`
-and `resize` are refused with exit 3 and return no object. The CLI does not
-otherwise reshape the payload, so the exact fields you get can vary by
-command and over time.
-
-`vm status` and `vm start` build their human line from a `status` or
-`state` field in the response; `vm stop` prints a fixed acknowledgement
-instead, which is why it tells you to poll `camy vm status`.
+`status`, `start`, `stop`, `apps`, `url` and `sizes` return an object under
+`--json`, with the fields a script can use; `ls` prints a plain JSON array of
+VM rows. `workspace_size` names the size, where camy.ai sends it. `provision`
+and `resize` are refused with exit 3 and return no object. The exact fields
+can vary by command and over time.
 
 `vm sizes` normally renders a table; if the server's response ever doesn't
 have the shape the CLI expects, it falls back to printing the raw JSON object

@@ -49,18 +49,19 @@ The script itself never uses `sudo`. In order, it:
 1. **Resolves what to install.** It picks a download base (default
    `https://dl.camy.sh/stable`), which must be an `https://` address, and
    an install directory (default `~/.local/bin`), which must be an
-   absolute path. It checks that `minisign` is there. Then it picks the
+   absolute path. If that directory holds a folder named `camy`, it stops
+   and installs nothing. It checks that `minisign` is there. Then it picks the
    version to fetch: either the value you passed in `CAMY_VERSION`, or the
-   current version from that base's `VERSION` file. A `VERSION` older than
-   the previous release is refused, so a rolled-back mirror can't steer a
-   fresh install onto an old build: the installer published with 1.0.7
-   refuses anything older than 1.0.6. A `CAMY_VERSION` pin is your own
-   choice and skips that check.
+   current version from that base's `VERSION` file. A `VERSION` that is too old
+   is refused, so a rolled-back mirror can't steer a fresh install onto an
+   old build. To install an older version on purpose, set `CAMY_VERSION`.
 2. **Detects your platform.** OS (`darwin`, `linux` or `freebsd`) and
    architecture (`arm64` or `amd64`, with `aarch64` and `x86_64` accepted as
    aliases, and on Linux also `i386` to `i686`, `armv6l`, `armv7l` or
    `armv8l`, `ppc64le`, `s390x` or `riscv64`). A system or chip the release doesn't build stops the install
-   with a message that names it, before any tarball is downloaded.
+   with a message that names it, before any tarball is downloaded. So does a
+   Mac older than macOS 13:
+   `camy needs macOS 13 or later, so nothing was installed on this Mac (it runs macOS 12.7).`
 3. **Downloads and verifies.** It fetches your platform's release tarball
    and that release's own checksum manifest, `SHA256SUMS-<version>`. It
    verifies the manifest's signature with the camy release key built into
@@ -73,11 +74,14 @@ The script itself never uses `sudo`. In order, it:
    `signature NOT checked — you set CAMY_REQUIRE_SIGNATURE=0`.
    [Verifying releases](verifying-releases.md#what-the-installer-and-camy-update-check)
    covers what each check proves.
-4. **Stages and installs atomically.** The tarball is unpacked in a
-   temporary directory. The binary is staged as a randomly-named file
-   inside your install directory — so the final swap is a same-filesystem
-   rename — made executable, then moved into place with a single rename.
-   There's never a moment where `camy` at its final path is a partial file.
+4. **Stages and installs atomically.** The tarball is unpacked in a temporary
+   directory. The binary is staged as a randomly-named file inside your
+   install directory — so the final swap is a same-filesystem rename — and
+   made executable. The script runs it once, and if it can't start here the
+   install stops with `the downloaded camy can't run on this computer, so
+   nothing was installed or replaced.` Then it is moved into place with a
+   single rename. There's never a moment where `camy` at its final path is a
+   partial file.
 5. **Installs completions and man pages, best-effort.** If the release
    tarball includes them, shell completions and man pages are copied into
    the XDG locations listed under [After installing](#after-installing). A
@@ -109,9 +113,31 @@ The rc file is chosen from your `$SHELL`:
 | Shell | File |
 |---|---|
 | zsh | `~/.zshrc`, or `$ZDOTDIR/.zshrc` |
-| bash | `~/.bash_profile` on macOS, `~/.bashrc` on Linux and FreeBSD |
+| bash | On macOS, the first of `~/.bash_profile`, `~/.bash_login` and `~/.profile` that exists, or a new `~/.bash_profile` when none does. `~/.bashrc` on Linux and FreeBSD |
 | fish | `~/.config/fish/config.fish` |
 | anything else | `~/.profile` |
+
+On macOS, bash reads only the first of those three files it finds, so the
+line goes into the one it already reads.
+
+### When another camy answers first
+
+If a different `camy` comes earlier on your `PATH`, such as one from
+Homebrew or npm, the script still installs, then names the other one and
+how to remove it. It removes nothing itself:
+
+```text
+  → left /opt/homebrew/bin/camy alone — it isn't this installer's
+  ✓ PATH added to                      ~/.zshrc, open a new terminal to use this one
+  → another camy answers first         /opt/homebrew/bin/camy
+                                      to remove it: brew uninstall camy
+
+  → try:  /Users/you/.local/bin/camy
+```
+
+When it can't tell what installed the other copy, the last row reads
+`remove it, or put <directory> first on your PATH`. Until you do either,
+run the new one by the full path on the `try:` line.
 
 ### Environment variables
 
@@ -243,8 +269,8 @@ camy_<version>_<os>_<arch>.tar.gz
 ```
 
 for example `camy_1.0.0_darwin_arm64.tar.gz`. The tarball contains the
-`camy` binary at its root, plus `README.md` and, when the release ships
-them, `completions/` and `manpages/` directories.
+`camy` binary at its root, plus `README.md`, `THIRD-PARTY-NOTICES.md` and,
+when the release ships them, `completions/` and `manpages/` directories.
 
 A `SHA256SUMS` file alongside the tarballs lets you verify the download
 yourself:
@@ -276,8 +302,8 @@ camy version
 [`camy doctor`](reference/camy_doctor.md) checks the binary, your `PATH`,
 the version, keychain access, sign-in status, API reachability, and
 terminal capabilities, and prints a fix for anything that needs one. Only
-`auth` and `api` can fail the command; every other row is a caution at
-most.
+`auth`, `api` and a `keychain` that doesn't answer can fail the command;
+every other row is a caution at most.
 
 Before you sign in, the `auth` row fails and `camy doctor` exits 1 —
 that's expected, and the `api` row doesn't appear at all until there's a
@@ -347,8 +373,15 @@ signature and checksum verified · swapped in place · next run is the new one
 ```
 
 If the new binary doesn't start, camy exits 1 and, when it was able to keep
-a copy, puts the version you were running back in place. Otherwise
-reinstall with the installer and `CAMY_VERSION`; see
+a copy, puts the version you were running back in place:
+
+```text
+camy: camy v1.0.4 didn't pass its check after install, so v1.0.3 is back in
+      place
+      try again later, or report it at https://camy.ai/support
+```
+
+Otherwise reinstall with the installer and `CAMY_VERSION`; see
 [Troubleshooting](troubleshooting.md#when-the-new-version-doesnt-start).
 camy keeps one copy, and the next update replaces it.
 
@@ -362,6 +395,23 @@ in your folders, so nothing is left there that you can't replace.
 If the channel has nothing newer than the binary you are running, `camy
 update` prints `up to date` and exits 0 without downloading anything. It
 never downgrades.
+
+On the `stable` channel, `camy update` and `camy update --check` also look
+for a recent signed statement that the channel offers the newest release.
+When the last one camy verified is too old, or names a newer release than
+the channel does, one more line follows the result:
+
+```text
+! can't confirm that's the newest release — the update channel last checked in Dec 28
+```
+
+That line never stops an update or changes the exit code. Under `--json`
+the same answer is two fields, on the result of an update, of `--check` and
+of `up to date`: `channel_current` (`true` or `false`) and
+`channel_checked`, the date of the last statement camy verified
+(`"2026-12-28"`), or `null` when there is none, and then the line above isn't
+printed. See
+[Is this the newest release?](verifying-releases.md#is-this-the-newest-release).
 
 Check what's available without installing it:
 
@@ -435,9 +485,20 @@ camy uninstall
 
 [`camy uninstall`](reference/camy_uninstall.md) is interactive by default.
 It asks you to type `uninstall` to confirm before removing the binary, then
-asks separately whether to also remove your config, state, cache, and any
-credential stored in the keychain. Answering no to the second prompt leaves
-your config and stored key in place, in case you're reinstalling.
+asks separately whether to also remove your config, state, cache, and
+stored key. Answering no to the second prompt leaves your config and stored
+key in place, in case you're reinstalling.
+
+A yes removes the key of every [profile](configuration.md#profiles) on this
+computer, not only the current one. When another profile has a key stored,
+the question says so:
+
+```text
+also remove config, state, and every profile's key? [y/N]
+```
+
+`✓ clean` is printed only when every key is gone. A key camy couldn't
+remove is named on stderr instead.
 
 On a Mac linked to Camy, from 1.0.7, it asks one more question before that
 one:
@@ -463,6 +524,11 @@ camy uninstall --confirm uninstall --no-input
 own: that step always requires an interactive answer, so a scripted
 uninstall never silently wipes a stored credential. It asks nothing about
 the link either, and leaves it.
+
+With `--json`, `camy uninstall` prints one object: `ok`, `removed` (the
+paths it deleted) and `clean`, which is `true` only when config, state and
+every key went too. When you said yes to that question, `keys_left` lists
+the profiles whose key is still stored.
 
 ## Next steps
 

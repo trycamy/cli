@@ -13,6 +13,12 @@ to confirm. Resize it in the Camy app or at camy.ai.
 camy vm resize SIZE [flags]
 ```
 
+### Examples
+
+```
+camy vm resize plus
+```
+
 ### Options
 
 ```

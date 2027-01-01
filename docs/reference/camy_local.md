@@ -2,11 +2,15 @@
 
 what Camy may touch on THIS machine
 
+```
+camy local [flags]
+```
+
 ### Examples
 
 ```
-camy local                       what Camy may touch on this computer
-camy local trust add -- go test  let it run that here without asking
+camy local                        what Camy may touch on this computer
+camy local trust add -- go test   let it run that here without asking
 ```
 
 ### Options
@@ -47,5 +51,5 @@ camy local trust add -- go test  let it run that here without asking
 ### SEE ALSO
 
 * [camy](camy.md)	 - Camy in your terminal — the same agent, memory, and cloud computer you run at camy.ai
-* [camy local trust](camy_local_trust.md)	 - Pre-approved commands for this project (auto-run without a prompt)
+* [camy local trust](camy_local_trust.md)	 - Commands Camy may run in this project without asking
 

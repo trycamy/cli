@@ -1,9 +1,15 @@
 ## camy canvas cat
 
-Print one canvas file — raw bytes, pipe freely
+Print one canvas file, exactly as it is
 
 ```
 camy canvas cat FILE [flags]
+```
+
+### Examples
+
+```
+camy canvas cat index.html
 ```
 
 ### Options

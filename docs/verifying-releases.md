@@ -10,7 +10,7 @@ SBOM, and knowing exactly what is inside a release tarball.
 
 | File | What it is | Where |
 | --- | --- | --- |
-| `camy_<version>_<os>_<arch>.tar.gz` | One platform's tarball: the `camy` binary at its root, `README.md`, and, when the release ships them, `completions/` and `manpages/` directories. | Both for macOS and Linux on arm64 and amd64; the channel only for the rest, from 1.0.7 |
+| `camy_<version>_<os>_<arch>.tar.gz` | One platform's tarball: the `camy` binary at its root, `README.md`, `THIRD-PARTY-NOTICES.md` (the licenses of the modules camy is built from), and, when the release ships them, `completions/` and `manpages/` directories. | Both for macOS and Linux on arm64 and amd64; the channel only for the rest, from 1.0.7 |
 | `camy_<version>_<os>_<arch>.tar.gz.sbom.cdx.json` | A CycloneDX SBOM for that tarball. | Both for macOS and Linux on arm64 and amd64; the channel only for the rest, from 1.0.7 |
 | `SHA256SUMS-<version>` | That release's own checksum manifest, under a version-scoped name so it is never overwritten. The signatures cover this file. | Both |
 | `SHA256SUMS-<version>.sig` | Detached cosign signature for that manifest. | Both |
@@ -21,8 +21,11 @@ SBOM, and knowing exactly what is inside a release tarball.
 | `Camy_<version>_darwin.zip.sig` | Detached cosign signature for the zip, from 1.0.3 on. | Both |
 | `Camy_<version>_darwin.zip.pem` | The certificate that signature was made with. | Both |
 | `Camy_<version>_darwin.zip.minisig` | minisign signature for the zip, from 1.0.3 on. | Both |
-| `SHA256SUMS` | A merged, cumulative checksum index spanning every published version. This is what the installer and `camy update` check downloads against. | Channel only |
+| `SHA256SUMS` | A merged, cumulative checksum index spanning every published version, for checking a download by hand. The installer and `camy update` use the signed `SHA256SUMS-<version>` instead. | Channel only |
 | `VERSION` | The current version as a plain-text string — what the installer and `camy update` read to find the latest release. | Channel only |
+| `VERSION.minisig` | minisign signature for `VERSION`, made with the release key. | Channel only |
+| `FRESHNESS` | A short dated statement that `VERSION` still names the newest release. See [Is this the newest release?](#is-this-the-newest-release) | Channel only |
+| `FRESHNESS.minisig` | minisign signature for `FRESHNESS`, made with the separate freshness key. | Channel only |
 
 The two checksum names serve different purposes. `SHA256SUMS` is convenient:
 one file, works with any release, grows with every version. Because its bytes
@@ -37,7 +40,8 @@ verifiable with `cosign` below.
 - The **GitHub Release** for that tag, at
   <https://github.com/trycamy/cli/releases>, as downloadable assets.
 - The **release channel**, `https://dl.camy.sh/stable/`, which serves those
-  same files plus the merged `SHA256SUMS` and `VERSION`.
+  same files plus the merged `SHA256SUMS`, `VERSION` and its signature, and
+  the freshness statement and its signature.
 
 The GitHub Release is created by this repository's
 [release-mirror workflow](../.github/workflows/release-mirror.yml): it
@@ -54,8 +58,9 @@ channel only. The checksum manifest and the provenance name all eleven.
 
 ## Verifying a checksum
 
-Download a tarball and `SHA256SUMS` from either location, then confirm the
-tarball's hash matches the line for its filename:
+Download a tarball and `SHA256SUMS` from the release channel, then confirm
+the tarball's hash matches the line for its filename. With files from the
+GitHub Release, use `SHA256SUMS-<version>` in its place:
 
 ```bash
 shasum -a 256 -c <(grep camy_1.0.0_darwin_arm64.tar.gz SHA256SUMS)
@@ -204,8 +209,7 @@ trusting it; the summary line says "signature and checksum verified". From
 installer stops before downloading anything. Setting
 `CAMY_REQUIRE_SIGNATURE=0` skips the check, and the install then rests on
 TLS plus the checksum alone, which the summary line says. The installer
-also refuses a channel that names a release older than the one before it
-shipped: every installer's floor is the previous release.
+also refuses a channel that names a release that is too old.
 
 `camy update`, from 1.0.1, makes the same check with no way to turn it
 off, and makes it first. Before it downloads anything it
@@ -215,6 +219,8 @@ binary, and only then downloads the tarball and checks its hash against the
 signed manifest. A manifest that is missing, unsigned, or signed by any
 other key stops the update, so control of the download host alone cannot
 push a binary to an updater. It does not run `cosign` or `slsa-verifier`.
+After the signature and checksum pass, it also asks whether the channel is
+offering the newest release, [below](#is-this-the-newest-release).
 
 `camy update` also refuses to honor `CAMY_DL_BASE`, an override for which
 host it downloads from, on any released binary. Only an unstamped development
@@ -228,6 +234,54 @@ is accepted only for a mirror on this machine (`127.0.0.1`, `localhost` or
 `[::1]`). The release signature is checked whichever base you name, unless
 `CAMY_REQUIRE_SIGNATURE=0` is set. Check the environment before piping the
 installer to a shell.
+
+### Is this the newest release?
+
+A signature proves that a release is genuine, not that it is the latest. A
+channel that stopped being updated, or was held on an older version, would
+still serve files that pass every check above. So the channel also carries
+`FRESHNESS`, a short signed statement of which release is the newest:
+
+```text
+camy-channel-freshness 1
+channel stable
+version 1.0.9
+checked 2027-01-04T03:17:00Z
+expires 2027-01-07T03:17:00Z
+```
+
+`camy update` and `camy update --check` read it on the `stable` channel.
+When the last statement camy verified has expired, or names a newer release
+than the channel offers, `camy update` adds
+`can't confirm that's the newest release — the update channel last checked in <date>`.
+Under `--json` the answer is `channel_current` and `channel_checked`; see
+[Updating](installation.md#updating).
+
+The statement is signed with a key of its own, not the release key. That
+key can never get a version installed: what may be installed is decided by
+the release key alone. The check never blocks an update either. Whatever it
+finds, the update is still checked against the release key, runs the same,
+and exits with the same code.
+
+The freshness public key is:
+
+```text
+RWQWnf7VxWPzz+sPT78lv9ap7cfDp/c7n1qjFL7yYuzBsGlRPSipE/Nv
+```
+
+To check the statement yourself, download it with its signature and verify
+it with `minisign`, then read its dates:
+
+```bash
+curl -fsSLO https://dl.camy.sh/stable/FRESHNESS
+curl -fsSLO https://dl.camy.sh/stable/FRESHNESS.minisig
+minisign -Vm FRESHNESS -x FRESHNESS.minisig \
+  -P RWQWnf7VxWPzz+sPT78lv9ap7cfDp/c7n1qjFL7yYuzBsGlRPSipE/Nv
+cat FRESHNESS
+```
+
+Don't use this key to check a release, or the release key to check this
+statement. Each vouches only for its own files.
 
 ## Reading the SBOM
 

@@ -54,8 +54,8 @@ camy approvals approve ap_09ec          let it run · deny ap_09ec stops it
 ### SEE ALSO
 
 * [camy](camy.md)	 - Camy in your terminal — the same agent, memory, and cloud computer you run at camy.ai
-* [camy approvals answer](camy_approvals_answer.md)	 - Answer a question/choice/form checkpoint — --wait streams the resumed turn here
-* [camy approvals approve](camy_approvals_approve.md)	 - Approve a checkpoint — the paused turn resumes; --wait streams it here
-* [camy approvals deny](camy_approvals_deny.md)	 - Reject a checkpoint — nothing happens; the agent moves on
-* [camy approvals show](camy_approvals_show.md)	 - The full checkpoint — what exactly you'd be approving
+* [camy approvals answer](camy_approvals_answer.md)	 - Answer a question Camy stopped to ask
+* [camy approvals approve](camy_approvals_approve.md)	 - Say yes, and Camy carries on
+* [camy approvals deny](camy_approvals_deny.md)	 - Say no. Nothing happens, and Camy moves on
+* [camy approvals show](camy_approvals_show.md)	 - Everything about one request, before you decide
 

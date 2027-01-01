@@ -10,14 +10,15 @@ camy inbox snooze ID [flags]
 
 ```
   camy inbox snooze em_7f31 --until 3h
-  camy inbox snooze em_7f31 --until 2026-09-03T09:00:00-07:00
+  camy inbox snooze em_7f31 --until tomorrow
+  camy inbox snooze em_7f31 --until "mon 9:00"
 ```
 
 ### Options
 
 ```
   -h, --help           help for snooze
-      --until string   a duration (3h) or RFC3339 timestamp (required)
+      --until string   3h, 2d, tomorrow, "mon 9:00" or a full timestamp (required)
 ```
 
 ### Options inherited from parent commands

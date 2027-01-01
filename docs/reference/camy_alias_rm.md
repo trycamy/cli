@@ -6,6 +6,12 @@ Remove an alias
 camy alias rm NAME [flags]
 ```
 
+### Examples
+
+```
+camy alias rm morning
+```
+
 ### Options
 
 ```

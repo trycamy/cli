@@ -1,9 +1,15 @@
 ## camy device scope remove
 
-Take away one grant
+Take back one thing you allowed
 
 ```
 camy device scope remove SCOPE_ID [flags]
+```
+
+### Examples
+
+```
+camy device scope remove ds_41c0
 ```
 
 ### Options

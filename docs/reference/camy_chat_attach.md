@@ -1,9 +1,15 @@
 ## camy chat attach
 
-Re-join a paused or backgrounded turn (completes the fail-closed → approve → collect loop)
+Rejoin a chat that stopped to ask, or that you left running
 
 ```
 camy chat attach [flags]
+```
+
+### Examples
+
+```
+camy chat attach
 ```
 
 ### Options

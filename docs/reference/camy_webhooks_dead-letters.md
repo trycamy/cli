@@ -49,5 +49,5 @@ camy webhooks dead-letters ID [flags]
 
 ### SEE ALSO
 
-* [camy webhooks](camy_webhooks.md)	 - Endpoints, deliveries, synthetic triggers, dead-letter replay
+* [camy webhooks](camy_webhooks.md)	 - Send events to a server of yours: addresses, deliveries, retries
 

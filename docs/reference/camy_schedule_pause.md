@@ -6,6 +6,12 @@ Pause a schedule
 camy schedule pause ID [flags]
 ```
 
+### Examples
+
+```
+camy schedule pause sc_31c0
+```
+
 ### Options
 
 ```

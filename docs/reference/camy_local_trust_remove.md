@@ -6,6 +6,12 @@ Revoke a trusted command
 camy local trust remove -- COMMAND [ARGS...] [flags]
 ```
 
+### Examples
+
+```
+camy local trust remove -- npm test
+```
+
 ### Options
 
 ```
@@ -43,5 +49,5 @@ camy local trust remove -- COMMAND [ARGS...] [flags]
 
 ### SEE ALSO
 
-* [camy local trust](camy_local_trust.md)	 - Pre-approved commands for this project (auto-run without a prompt)
+* [camy local trust](camy_local_trust.md)	 - Commands Camy may run in this project without asking
 

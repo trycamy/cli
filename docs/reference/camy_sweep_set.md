@@ -6,6 +6,12 @@ Move the dial
 camy sweep set MODE [flags]
 ```
 
+### Examples
+
+```
+camy sweep set suggest   one card a day, and you approve the batch
+```
+
 ### Options
 
 ```

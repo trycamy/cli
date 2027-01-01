@@ -1,9 +1,15 @@
 ## camy vm stop
 
-Suspend the workspace (EBS preserved; async — poll vm status)
+Stop the workspace; your files are kept
 
 ```
 camy vm stop [flags]
+```
+
+### Examples
+
+```
+camy vm stop
 ```
 
 ### Options

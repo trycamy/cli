@@ -1,9 +1,15 @@
 ## camy webhooks
 
-Endpoints, deliveries, synthetic triggers, dead-letter replay
+Send events to a server of yours: addresses, deliveries, retries
 
 ```
 camy webhooks [flags]
+```
+
+### Examples
+
+```
+camy webhooks
 ```
 
 ### Options
@@ -46,6 +52,6 @@ camy webhooks [flags]
 * [camy](camy.md)	 - Camy in your terminal — the same agent, memory, and cloud computer you run at camy.ai
 * [camy webhooks dead-letters](camy_webhooks_dead-letters.md)	 - Deliveries that ran out of retries — what replay takes
 * [camy webhooks deliveries](camy_webhooks_deliveries.md)	 - Delivery attempts, newest first
-* [camy webhooks replay](camy_webhooks_replay.md)	 - Re-enqueue a dead letter (fresh idempotency key)
-* [camy webhooks trigger](camy_webhooks_trigger.md)	 - Synchronous test delivery through the real path
+* [camy webhooks replay](camy_webhooks_replay.md)	 - Send a failed delivery again
+* [camy webhooks trigger](camy_webhooks_trigger.md)	 - Send a test event now
 

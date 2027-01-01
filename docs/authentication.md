@@ -8,6 +8,10 @@ on your machine and every command uses it automatically.
 camy auth login
 ```
 
+That key reads and chats. A command that sends, changes, or runs something
+[asks you in your browser](#when-a-command-needs-another-permission), once for
+each permission, and then carries on.
+
 In CI and other headless environments, set
 [`CAMY_API_KEY`](#camy_api_key) instead of signing in.
 
@@ -47,10 +51,11 @@ By default, `camy auth login` uses a browser device flow.
    `that sign-in is no longer pending — nothing more will arrive from it`;
    run `camy auth login` again.
 4. On approval the server mints an API key with the scopes camy asked for at
-   step 1 — the default set unless you passed [`--scopes`](#scopes) — and
-   hands it back once. camy stores it and immediately verifies it by calling
-   the account endpoint. A key that gets stored but fails to authenticate is
-   reported as a failure, not a silent success.
+   step 1 — the default set, which reads and chats, unless you passed
+   [`--scopes`](#scopes) — and hands it back once. camy stores it and
+   immediately verifies it by calling the account endpoint. A key that gets
+   stored but fails to authenticate is reported as a failure, not a silent
+   success.
 
 If you deny the sign-in, `camy auth login` exits with the
 [`checkpoint_denied`](exit-codes.md) code. If the code expires or you cancel
@@ -61,7 +66,7 @@ same exit code as a denial. Revoke keys you no longer use (see
 [`camy keys`](#camy-keys)) and sign in again.
 
 On success, camy prints a card to stderr with who you signed in as, the
-key's prefix and where it's stored, its scopes, and its expiry (if the
+key's prefix and where it's stored, what it can do, and its expiry (if the
 server set one):
 
 ```text
@@ -69,11 +74,16 @@ server set one):
   ────────────────────────────────────────
   you        <name or email>
   key        <prefix>… (OS keychain)
-  scopes     chat:read chat:write ...
+  scopes     reads and chats · 16 scopes, camy auth status --json lists them
   expires    Oct 4 2026 — camy auth login renews it
   ────────────────────────────────────────
+  any other command that writes, sends or runs something asks you once, in your browser
   try: camy status
 ```
+
+With up to three more permissions, the `scopes` row names them, as in
+`reads, chats + mail:write`. A key with more than that gets its scopes
+listed in full, without the line about being asked.
 
 stdout stays empty in this flow — the card is chrome, not data. With
 `--json`, camy prints one object instead, indented and with its keys sorted
@@ -142,7 +152,7 @@ to let Camy read the folder you ran the command in:
   ╭──────────────────────────────────────────────────────────────────────────╮
   │ GRANT · read one folder                                      MacBook Air │
   ├──────────────────────────────────────────────────────────────────────────┤
-  │ Let Camy read ~/Projects/lattice-brief                                   │
+  │ Let Camy read ~/Projects/notes                                           │
   │                                                                          │
   │ reads  files, listings, search · nothing runs, nothing changes           │
   │ scope  this folder and beneath it · nothing else on this Mac             │
@@ -152,14 +162,42 @@ to let Camy read the folder you ran the command in:
   grant? [y/N]
 ```
 
-`y` grants reading on that folder; if Camy refuses the grant, camy prints
-its reason. `N`, the default, grants nothing, and so does no answer within
-two minutes: the Mac stays linked and can do nothing until you add a grant
-with [`camy device scope add`](device.md#grant-and-remove-scopes) or in
-Settings. camy doesn't offer the card when you run it from your home folder
-or from `/`. If you deny the sign-in, cancel it, or let the code expire,
-nothing is linked either. Ctrl-C while camy waits for your approval also
-removes the signing key it had started to make for this Mac.
+`y` grants reading on that folder. It is also this Mac's yes to it, so you
+aren't asked about that folder again:
+
+```text
+  ✓ allowed     Camy can read ~/Projects/notes on MacBook Air
+```
+
+Adding a grant needs the `keys:manage` permission, which the new key doesn't
+hold, so after your `y` camy first
+[asks for it in your browser](#when-a-command-needs-another-permission).
+Turn that down, or leave it unanswered, and nothing is granted: camy prints
+the reason and the command that asks again, such as
+`camy device scope add ~/Projects/notes --read asks again`. The
+sign-in and the link stand either way. If Camy refuses the grant, camy prints
+its reason. When this link replaces an older one, the same ask can come
+before the card, for retiring the old link.
+
+`N`, the default, grants nothing, and so does no answer:
+the Mac stays linked and can do nothing until you add a grant with
+[`camy device scope add`](device.md#grant-and-remove-scopes) or in Settings,
+and [say yes to it on this Mac](device.md#say-yes-to-a-grant-on-this-mac).
+camy doesn't offer the card when you run it
+from your home folder or from `/`.
+
+A folder you pick on the web page does nothing until you say yes to it here.
+camy asks about it in this terminal, in place of its own question if that one
+is still open. Leave it unanswered and it waits;
+[`camy device`](device.md#say-yes-to-a-grant-on-this-mac) asks again.
+
+As it starts the link, camy tells camy.ai which of a few usual folders, such
+as Documents and Desktop, your home folder has; see [What this Mac tells Camy
+about its folders](device.md#what-this-mac-tells-camy-about-its-folders).
+
+If you deny the sign-in, cancel it, or let the code expire, nothing is linked
+either. Ctrl-C while camy waits for your approval also removes the signing
+key it had started to make for this Mac.
 
 camy signs in without linking, and says nothing about linking, when:
 
@@ -312,18 +350,22 @@ with, and camy reads them back from your key list.
 
 | `--scopes` | Requests |
 |---|---|
-| unset | camy's default set — the scopes marked below |
+| unset | camy's default set, which reads and chats — the scopes marked below |
 | `all` | every scope the server registers except `device:link` |
-| `+add,-remove` | the default set, adjusted |
+| `+add,-remove` | what this terminal's key has now, adjusted; the default set, adjusted, when it holds no key |
 | `chat:read,files:read` | exactly that list, replacing the default set |
+
+Because `+add` starts from the key you have, a permission you added earlier
+stays. To go back to a key that only reads and chats, run `camy auth login`
+without `--scopes`.
 
 The two list forms can't be mixed: `--scopes +files:read,chat:read` is a
 usage error (`don't mix a bare scope list with +/- adjustments`). Any scope
 the server doesn't register is rejected as `unknown scope` (exit 2) when you
 add it (`+scope`) or name it in a bare list. A `-scope` removal is checked
 too: a name camy doesn't recognize, such as a misspelling, is rejected the
-same way instead of leaving the whole default set in place. Removing a
-known scope that isn't in the set does nothing.
+same way instead of leaving the whole set in place. Removing a known scope
+that isn't in the set does nothing.
 
 When camy can't fetch the server's list of scopes (you're offline, the
 server is older, or its answer is malformed), it uses its own compiled-in
@@ -348,15 +390,15 @@ camy: device:link isn't a scope for this terminal's key — it belongs to this M
 | `files:read` | Reading files in your workspace | |
 | `files:write` | Writing files in your workspace | |
 | `mail:read` | Reading your inbox, threads, and sweep state | ✓ |
-| `mail:write` | Sending, replying to, archiving, and sweeping mail | ✓ |
+| `mail:write` | Sending, replying to, archiving, and sweeping mail | |
 | `calendar:read` | Reading calendars and events | |
 | `calendar:write` | Creating and changing calendar events | |
 | `agents:read` | Reading your agents and their runs | ✓ |
-| `agents:write` | Creating, running, and steering agents | ✓ |
+| `agents:write` | Creating, running, and steering agents | |
 | `devices:read` | Reading your linked computers, their ledgers, and their rules | ✓ |
-| `devices:write` | Managing your linked computers | ✓ |
+| `devices:write` | Managing your linked computers | |
 | `computer:read` | Reading your cloud computer and its sessions | ✓ |
-| `computer:write` | Starting, stopping, and steering your cloud computer | ✓ |
+| `computer:write` | Starting, stopping, and steering your cloud computer | |
 | `phone:read` | Reading your calls and their transcripts | ✓ |
 | `phone:write` | Acting on your calls and voice settings | |
 | `account:read` | Reading your account, preferences, and usage | ✓ |
@@ -364,15 +406,15 @@ camy: device:link isn't a scope for this terminal's key — it belongs to this M
 | `apps:read` | Reading your published apps | |
 | `apps:write` | Building and publishing apps | |
 | `integrations:read` | Reading integration status | ✓ |
-| `integrations:write` | Managing integrations | ✓ |
+| `integrations:write` | Managing integrations | |
 | `deploys:read` | Reading your published sites | ✓ |
-| `deploys:write` | Publishing sites from Canvas | ✓ |
+| `deploys:write` | Publishing sites from Canvas | |
 | `jobs:read` | Reading jobs and runs | ✓ |
-| `jobs:write` | Creating and managing jobs | ✓ |
+| `jobs:write` | Creating and managing jobs | |
 | `tasks:read` | Reading tasks and schedules | ✓ |
-| `tasks:write` | Creating and managing tasks | ✓ |
+| `tasks:write` | Creating and managing tasks | |
 | `webhooks:read` | Reading webhook config and deliveries | ✓ |
-| `webhooks:write` | Managing webhooks | ✓ |
+| `webhooks:write` | Managing webhooks | |
 | `datasets:read` | Reading datasets | |
 | `datasets:write` | Writing datasets | |
 | `data:read` | Reading inbox and feed data | ✓ |
@@ -380,10 +422,10 @@ camy: device:link isn't a scope for this terminal's key — it belongs to this M
 | `data:actions:create_event` | Creating a calendar event as a card action | |
 | `data:actions:append_memory` | Appending to memory as a card action | |
 | `data:actions:append_dataset` | Appending to a dataset as a card action | |
-| `capture:write` | [`camy capture`](reference/camy_capture.md) | ✓ |
+| `capture:write` | [`camy capture`](reference/camy_capture.md) | |
 | `capture:read` | Reading your captures | ✓ |
-| `keys:manage` | `camy keys` self-management | ✓ |
-| `workspace:exec` | Running commands in your cloud workspace: [`camy vm exec`](reference/camy_vm_exec.md) and [`camy vm shell`](reference/camy_vm_shell.md) | ✓ |
+| `keys:manage` | `camy keys`: listing, rotating, and revoking your keys. Also adding or removing a grant on a linked computer, and revoking its link | |
+| `workspace:exec` | Running commands in your cloud workspace: [`camy vm exec`](reference/camy_vm_exec.md) and [`camy vm shell`](reference/camy_vm_shell.md) | |
 | `bridge:register` | Letting this terminal offer Camy its local tools; see [The local bridge](local-bridge.md) | ✓ |
 
 camy asks for a default scope only when the server registers it.
@@ -396,38 +438,113 @@ the server's list or camy's own.
 Grant only what you need — `--scopes all` is convenient but broader than
 most keys should be.
 
-When a command is refused because the key lacks a scope, camy says
-`this key lacks a required scope` (exit 3, except `camy vm exec`, which
-exits 255), and the hint names the sign-in that adds it, such as
-`camy auth login --scopes +datasets:write`. A chat whose key lacks
-`chat:read` stops at once with the same message and a hint naming
+A chat whose key lacks `chat:read` stops at once with
+`this key isn't allowed to do that` and a hint naming
 `camy auth login --scopes +chat:read`, instead of trying to reconnect.
-`workspace:exec` is in the
-default set, but a key minted before it joined doesn't have it, so
-`camy vm exec` and `camy vm shell` refuse that key; the hint then tells you
-to run `camy auth login` to sign in again. `camy auth status` and
-`camy doctor` warn you before you run into it:
-`this key can't run commands on your cloud computer; run camy auth login to add that`.
 
-**After you update to 1.0.6, run `camy auth login` again.** The default set
-now carries the scopes camy's mail, agent, device, computer, site,
-connector, webhook, call, and account commands need. A key from an earlier
-sign-in keeps the scopes it was minted with, and camy.ai can refuse those
-commands for it with `this key lacks a required scope`.
-
-`capture:read` joined the default set in 1.0.7. A key from an earlier
-sign-in keeps the scopes it was minted with; run `camy auth login` again to
-add it.
+Updating camy changes no key: one from an earlier sign-in keeps what it could
+do. To swap an older key for one that reads and chats, run `camy auth login`.
+[`camy auth status`](#camy-auth-status) and `camy doctor` say when this
+terminal's key can do more than that. If a script uses this terminal's stored
+key for anything more, give it what it needs with `--scopes`, or a key of its
+own in [`CAMY_API_KEY`](#camy_api_key).
 
 A key from an earlier `camy auth login` still offers local tools without
 `bridge:register`. When camy.ai won't let a key offer them, the session goes
 on without local tools, and camy says so once, in camy.ai's words, or with
 `This API key can't register local tools. Run camy auth login to sign in with a key that can.`
 
+## When a command needs another permission
+
+The key from a plain sign-in reads and chats. The first time a command needs
+a permission beyond that, camy asks you in your browser, and the command then
+carries on by itself. Each permission is asked for once:
+
+```text
+  camy — sending mail needs your OK, once
+
+  confirm this code there   <CODE>
+  <verification link> ↗
+
+  this terminal can read and chat so far. Allow it to send mail in your browser and this
+  command carries on by itself
+
+  ⠹ waiting for you to click · 12s
+  ctrl-c cancels · nothing is sent until you click
+```
+
+camy opens the link for you, under the same rule as at sign-in: only when it
+is on your `api_url`'s domain. Once you allow it, camy prints a receipt and
+runs what you asked for:
+
+```text
+  ✓ allowed     sending mail · until Oct 4, when this key expires
+```
+
+camy gets a new key that holds what the old one did plus that permission, and
+stores it in the old one's place. Later commands that need the same
+permission don't ask, until the key expires or you sign in again without
+[`--scopes`](#scopes). Each ask is for one permission. All of this prints to
+stderr, so stdout holds only the command's own output.
+
+camy can ask for the permissions its everyday commands need, such as
+`mail:write` or `workspace:exec`. For the rest, the refusal names the sign-in
+that adds it.
+
+### If you don't allow it
+
+In each of these the command does nothing. The last words follow the command:
+`nothing was sent` for mail, `nothing was granted` for most others.
+
+| What happened | camy prints | Exit code |
+|---|---|---|
+| You turned it down | `you turned it down — nothing was sent` | 8 |
+| Nobody answered | `nobody answered in 10 minutes — nothing was sent` | 1 |
+| You pressed Ctrl-C | nothing more; the command ends | 130 |
+| camy.ai couldn't start the ask | `couldn't ask for permission — camy.ai answered <status>` | 1, or 5 for a rate limit |
+| Your answer didn't reach camy | `your answer was lost on the way here, so nothing was sent` | 1 |
+| The new key couldn't be stored | `couldn't save the new key: <reason>` | 1 |
+
+Run the command again to be asked again. After the last two, this terminal's
+key may stop working soon; `camy auth login` signs you in again.
+[`camy vm exec`](workspace.md#camy-vm-exec) exits 255 for every one of these
+except Ctrl-C.
+
+### When camy doesn't ask
+
+camy refuses the command instead, with exit 3 (255 for `camy vm exec`), when:
+
+- stdin or stderr isn't a terminal, or you pass `--no-input`, `--json`,
+  `--jq`, or `--template`
+- the key comes from [`CAMY_API_KEY`](#camy_api_key)
+- the full-screen app or the line-by-line chat is open in this terminal
+- camy.ai won't add to the key, such as one you pasted with `--with-key`
+- the command needs two permissions at once, or one camy doesn't ask for in the
+  browser, such as `datasets:write`
+
+The refusal names the permission and the sign-in that adds it:
+
+```text
+camy: this key can read and chat — sending mail needs mail:write
+      camy auth login --scopes +mail:write adds it
+```
+
+It starts with `this key can only read` for a key that can't chat, and with
+`this key can't do that yet` for a key that already does more, or when camy
+doesn't know what the key holds, as with `CAMY_API_KEY`. For a permission camy
+doesn't ask for in the browser, it reads `this key isn't allowed to do that`,
+and the hint ends with the sign-in that adds it, such as
+`camy auth login --scopes +datasets:write`.
+
+To run such commands from a script with this terminal's key, add the
+permission first: run the command once in a terminal and allow it, or sign in
+with `--scopes`.
+
 ## Signing in again
 
 Signing in again replaces the key this terminal holds rather than piling up
-a new one every time.
+a new one every time. Without `--scopes`, the new key reads and chats,
+whatever the old one could do, so permissions you added are asked for again.
 
 With the default browser flow, every sign-in mints a new key. Once the new
 key is stored and verified, camy revokes the key this profile held before,
@@ -441,11 +558,11 @@ It never retires a key you pasted with `--with-key`, a key from
 [`CAMY_API_KEY`](#camy_api_key), or a key another machine's sign-in minted.
 A key stored by an older camy isn't marked as this profile's sign-in key, so
 the first sign-in after you update retires nothing. If the revoke fails, the
-sign-in still succeeds, and camy names the `camy keys revoke` command that
-finishes the job. With `--json`, the signed-in object carries
-`previous_key_revoked` only when camy tried to retire an earlier sign-in key:
-`true` when it revoked it, `false` when the revoke failed. Otherwise the field
-is absent.
+sign-in still succeeds, and camy names the `camy keys revoke` command, or the
+page on camy.ai, that finishes the job. With `--json`, the signed-in object
+carries `previous_key_revoked` only when camy tried to retire an earlier
+sign-in key: `true` when it revoked it, `false` when the revoke failed.
+Otherwise the field is absent.
 
 With `camy auth login --code`, camy looks for this machine's key, the one
 named exactly `camy-cli @ <hostname>` that an earlier sign-in on this
@@ -454,13 +571,11 @@ another computer's with the same hostname, is never rotated or revoked:
 camy mints a dated key beside it, named as below. When this machine's key
 exists, what happens to it depends on whether you passed `--scopes`:
 
-- **No `--scopes`**, and the key already holds every scope the sign-in asks
-  for: camy **rotates** the existing key in place. Rotation keeps the key's
-  current scopes — if that differs from what you'd get from a fresh grant,
-  camy tells you so and points at `--scopes` to change them.
+- **No `--scopes`**, and the key holds exactly the scopes the sign-in asks
+  for: camy **rotates** the existing key in place, which keeps its scopes.
 - **Explicit `--scopes`** (even one that matches what's already granted), or
-  a key that lacks one of the default scopes: camy mints a fresh key with
-  exactly the scopes it asked for, named
+  a key that holds more or less than the default set: camy mints a fresh key
+  with exactly the scopes it asked for, named
   `camy-cli @ <hostname> (code sign-in <date and time>)`, and revokes the
   old key only after the new one exists.
 
@@ -488,15 +603,18 @@ by you) and rewritten to `0600` on every write. camy tells you when it falls
 back to the file, both at sign-in time and from `camy doctor`:
 
 ```text
-! keychain   exit status 154 — keys fall back to a 0600 file in the state dir
+  ! keychain   can't be used, so your key is kept in a private file instead
 ```
 
-The `keychain`, `path`, and `terminal` checks in `camy doctor` are cautions
-and never fail the command — the file fallback genuinely works, so a broken
-keychain alone never fails `camy doctor`. Only the `auth` row (no key found,
-or the stored key rejected) and the `api` row (the API can't be reached, or
-answers with an error other than a rate limit) fail the command. See
-[`camy doctor`](reference/camy_doctor.md) and
+A keychain that can't be used is a caution in `camy doctor` and doesn't fail
+the command, because the file fallback works. A keychain that doesn't answer
+does fail it, with `your keychain isn't answering`: your key may be in there,
+so camy can't check the rest. Look for a window asking for your password, then
+run `camy doctor` again. With `CAMY_API_KEY` set, that is a caution too. The
+`auth` row (no key found, or the stored key rejected) and the `api` row (the
+API can't be reached, or answers with an error other than a rate limit) also
+fail the command. The `path` row is only ever a caution, and `terminal` is a
+note. See [`camy doctor`](reference/camy_doctor.md) and
 [Troubleshooting](troubleshooting.md).
 
 ### The Camy a key belongs to
@@ -530,25 +648,30 @@ camy auth status
 ```
 
 Shows who you're signed in as, the first 12 characters of the key, where it
-came from, your `api_url`, your active profile, and how many scopes the key
-holds:
+is kept, your `api_url`, your active profile, and what the key can do:
 
 ```text
-✓ <name or email> · key <prefix>… · source: profile default · https://api.camy.ai · profile default · <n> scopes
+  ✓ <name or email> · key <prefix>… · source: OS keychain · https://api.camy.ai · profile default
+  · reads and chats · expires Oct 4
 ```
 
 `camy auth status` verifies the key against the account endpoint, so it
-needs the network; when a key expiry is on record the line ends with
-`· expires Oct 4`. The scope count comes from the key's own entry in your
-key list, or else from the scopes your last sign-in stored; when camy knows
-neither, the segment is left out. When the key lacks the scope that
-`camy vm exec` and `camy vm shell` need, and camy.ai offers that scope, a
-second line on stderr says
-`this key can't run commands on your cloud computer; run camy auth login to add that`.
+needs the network; when a key expiry is on record the line ends with it.
 
-The `source` field names the credential: `env` when
-[`CAMY_API_KEY`](#camy_api_key) supplied the key, or `profile <name>`
-naming the profile whose stored key is in use. `--json` gives the full
+What the key can do reads `reads and chats`, `read only`, or, with up to three
+more permissions, names them: `reads, chats + mail:write`. Any other key gets
+a count, such as `28 scopes`. When camy doesn't know, that part is left out.
+
+When the stored key can do more than read and chat, and didn't come from a
+sign-in that asks for the rest, it gets a count, and a second line on stderr:
+
+```text
+this key can write, send and run without asking; camy auth login swaps it for one that only reads and chats
+```
+
+`source` says where the key is kept: `OS keychain`, `a private file` for the
+[fallback file](#where-keys-are-stored), or `CAMY_API_KEY` when
+[that variable](#camy_api_key) supplied it. `--json` gives the full
 shape, indented and with its keys sorted alphabetically:
 
 ```json
@@ -572,13 +695,14 @@ shape, indented and with its keys sorted alphabetically:
 }
 ```
 
-The two are not the same vocabulary: the human line's `source:` is `env` or
-`profile <name>`, while the JSON `key_source` names the store — `env`,
-`keychain`, or `file`.
+The JSON `key_source` uses its own words for the same three places:
+`keychain`, `file`, or `env`.
 
 `scopes` lists the key's scopes, or is `null` when camy can't tell. When
 the key lacks `workspace:exec` and the server registers it, the object also
-carries `"missing_scopes": ["workspace:exec"]`. `user` holds only `id`,
+carries `"missing_scopes": ["workspace:exec"]`. That is normal for a key that
+reads and chats, not a fault: `camy vm exec` and `camy vm shell` ask for the
+permission when you first use them. `user` holds only `id`,
 `email`, `username`, `full_name`, and `role`, each when your account has
 one.
 
@@ -610,9 +734,17 @@ camy auth logout
 
 Removes the key from this machine — the keychain entry or fallback file —
 and clears its cached scopes and expiry. This needs no confirmation and
-succeeds even if the key was already invalid. It doesn't
+succeeds even if the key was already invalid. With no key stored, it says
+`signed out — there was no key on this machine`. It doesn't
 touch this Mac's link, its signing key, or its own credential; see
 [Take it back](device.md#take-it-back) for those.
+
+A key in [`CAMY_API_KEY`](#camy_api_key) isn't camy's to remove. While the
+variable is set, `camy auth logout` adds on stderr:
+
+```text
+CAMY_API_KEY is still set, so camy still signs in with that key. Unset it to stop
+```
 
 If the keychain refuses to delete the key, for example because it is
 locked, camy doesn't claim you're signed out. It exits 1 and says the key is
@@ -635,8 +767,8 @@ camy auth logout --revoke
 ```
 
 Also revokes the key on the server, so it stops working everywhere, not just
-here. camy finds the key in your key list by both its prefix and its last
-four characters, revokes that one key, and only then removes it here:
+here. The key revokes itself, so this works with a key that only reads and
+chats and never opens your browser. Only then does camy remove it here:
 
 ```text
 ✓ signed out — key revoked and removed from this machine
@@ -644,14 +776,10 @@ four characters, revokes that one key, and only then removes it here:
 
 A key the server already refuses as expired or revoked has nothing left to
 revoke: camy removes it here and says the key no longer worked anyway. If
-the revoke fails, for example because camy can't reach the API, the key
-lacks `keys:manage`, or camy can't find it among your active keys, camy
-revokes nothing, keeps the key stored here so you can try again, and exits
-non-zero with the reason, starting `didn't revoke this terminal's key`
-(or, when the key isn't listed,
-`couldn't find this terminal's key (…) among your active keys`). Check with
-`camy keys list`, or revoke by id with `camy keys revoke`. With `--json`,
-the object says whether it `revoked`, and adds `already_invalid` for a key
+the revoke fails, for example because camy can't reach the API, camy keeps
+the key stored here so you can try again, and exits non-zero with the reason,
+starting `didn't revoke this terminal's key`. Check with `camy keys list`, or
+revoke by id with `camy keys revoke`. With `--json`, the object says whether it `revoked`, and adds `already_invalid` for a key
 that was already dead. With no key stored, `--revoke` has nothing to do: it
 asks for no confirmation and signs out like a plain logout.
 
@@ -721,16 +849,23 @@ camy keys list
 
 [`camy keys list`](reference/camy_keys_list.md) lists the API keys on your
 account — short id, prefix, name, and when each was created, when it
-expires, and when it was last used. Another key on your account that has
-expired reads `expired` in the `expires` column. The key this terminal holds is marked `· this terminal`, and it is also the key the
-listing is made with, so when it has expired, `camy keys list` shows no list.
-It fails with `your key expired` or `your session expired <date>` (exit 3),
+expires, and when it was last used. Keys that have expired are left out and
+counted in the heading, as in `3 keys · 9 expired not shown`;
+`camy keys --all` lists them too, with `expired` in the `expires` column.
+The key this terminal holds is marked `· this terminal`, and it is also the
+key the listing is made with, so when it has expired, `camy keys list` shows
+no list. It fails with `your key expired` or `your session expired <date>` (exit 3),
 and `camy auth login` fixes it.
-`camy keys` with no subcommand runs the same listing. With `--json`, each
-row's field names are snake_case, such as `created_at` and `last_used_at`,
+`camy keys` with no subcommand runs the same listing. `--json` always prints
+every key, expired ones included. Each row's field names are snake_case, such as `created_at` and `last_used_at`,
 except with `--raw`, which passes the server's own names through; earlier
 versions passed camelCase names such as `createdAt` through, so
 update any script that reads them.
+
+Listing your keys takes the `keys:manage` permission, like rotating and
+revoking them, so with a key that reads and chats, the first `camy keys`
+[asks in your browser](#when-a-command-needs-another-permission). In a script,
+or with `--json`, it is refused with exit 3 instead.
 
 ```bash
 camy keys rotate <id>
@@ -742,8 +877,9 @@ the new full key once, to stdout. `revoke` kills one or more keys server-side
 immediately, with a single confirmation for the whole set; it carries on past
 an id that fails and exits non-zero if any did. Both take a short id prefix
 (at least 4 characters) or a full id, and both ask for confirmation unless
-you pass `--force`. With `--json`, revoking one key prints one object and
-revoking several prints an array with one result per id.
+you pass `--force`. Answering no changes nothing and exits 8. With `--json`,
+revoking one key prints one object and revoking several prints an array with
+one result per id.
 
 `revoke` doesn't touch the key stored locally on this machine. When you
 rotate the key this terminal holds, the confirmation says so, and camy
@@ -758,6 +894,10 @@ If the old key was this terminal's sign-in key, so is the replacement. With
 `CAMY_API_KEY` is the exception: camy can't change your environment, so it
 says
 `CAMY_API_KEY still holds the old key — it stops working in 24h; put the new one there`.
+
+If no answer comes back from a rotation, camy can't tell whether it happened.
+It says `no answer came back, so the key may be changed already`, with what
+to do next; the old key may stop working in 24 hours.
 
 To use a rotated key on another machine, paste it there with:
 
@@ -787,22 +927,26 @@ table in `config.toml`, and every profile you have signed in to with
 [List profiles](configuration.md#list-profiles).
 
 A profile name is a plain name: letters, digits, `.`, `_`, or `-`, starting
-with a letter or digit, up to 64 characters. camy refuses any other name
-from `--profile`, `CAMY_PROFILE`, or `camy profile use`, and ignores one in
-`default_profile` with a warning, using `default` instead. If you use a
-profile whose name breaks the rule, switch to a plain name and sign in
-under it.
+with a letter or digit, up to 64 characters. It can't end in `.device`, which
+is reserved. camy refuses any other name from `--profile`, `CAMY_PROFILE`, or
+`camy profile use`, and ignores one in `default_profile` with a warning, using
+`default` instead. If you use a profile whose name breaks the rule, switch to
+a plain name and sign in under it. camy also refuses a name that differs from
+one of your profiles only in capitals, and tells you which name to use.
 
 [`camy profile use NAME`](reference/camy_profile_use.md) only persists the
-default choice — it writes `default_profile` and does not create a
-`[profile.NAME]` table, so the name shows up in `camy profile`'s list only
-once it has such a table, which you can add with
-[`camy config edit`](reference/camy_config_edit.md), or once you sign in to
-it. It also doesn't check that `NAME` has a signed-in key; if it doesn't,
-commands run under it report "not signed in" until you run
+default choice: it writes `default_profile`. It takes a profile this computer
+already has, one that `camy profile list` shows. Any other name is refused
+with `no profile named "NAME": camy profile list shows yours` (exit 2), and
+nothing is saved. To add a profile, sign in to it with
+`camy auth login --profile NAME`, or give it a `[profile.NAME]` table with
+[`camy config edit`](reference/camy_config_edit.md).
+
+`camy profile use` doesn't check that `NAME` has a signed-in key; if it
+doesn't, commands run under it report "not signed in" until you run
 `camy auth login` there too. A profile this computer doesn't have at all,
 named with `--profile`, `CAMY_PROFILE`, or `default_profile`, stops a
-command that needs a key with `no profile named "NAME": camy auth status lists yours`
+command that needs a key with the same `no profile named "NAME"` message
 (exit 3).
 
 Select a profile for a single command with `--profile` or `CAMY_PROFILE`:
@@ -823,7 +967,8 @@ ladder.
 | `--code` | [`camy auth login`](reference/camy_auth_login.md) | email plus a one-time code instead of the browser |
 | `--with-key` | [`camy auth login`](reference/camy_auth_login.md) | paste an existing key |
 | `--no-device` | [`camy auth login`](reference/camy_auth_login.md) | sign in without linking this Mac |
-| `--scopes` | [`camy auth login`](reference/camy_auth_login.md) | scope grammar: `+add,-remove` relative to the default set, a bare list, or `all`; browser flow and `--code` only, ignored with `--with-key` |
+| `--scopes` | [`camy auth login`](reference/camy_auth_login.md) | scope grammar: `+add,-remove` from what this terminal's key has (the default set when it has none), a bare list, or `all`; browser flow and `--code` only, ignored with `--with-key` |
+| `--all` | [`camy keys`](reference/camy_keys.md) | list expired keys too |
 | `--revoke` | [`camy auth logout`](reference/camy_auth_logout.md) | also revoke the key server-side |
 | `--confirm revoke` | [`camy auth logout`](reference/camy_auth_logout.md) | confirmation word for `--revoke` in scripts |
 | `--profile` | any command | run under a named profile instead of the persisted default (env `CAMY_PROFILE`) |

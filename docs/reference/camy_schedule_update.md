@@ -1,6 +1,6 @@
 ## camy schedule update
 
-Change a scheduled task's cron, timezone or delivery channels
+Change when a scheduled task runs, or where it sends its result
 
 ```
 camy schedule update ID [flags]

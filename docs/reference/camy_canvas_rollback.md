@@ -6,6 +6,12 @@ Roll a published site back — no version means one publish back
 camy canvas rollback SITE [VERSION] [flags]
 ```
 
+### Examples
+
+```
+camy canvas rollback my-site   one version back
+```
+
 ### Options
 
 ```

@@ -1,6 +1,6 @@
 ## camy approvals show
 
-The full checkpoint — what exactly you'd be approving
+Everything about one request, before you decide
 
 ```
 camy approvals show ID... [flags]

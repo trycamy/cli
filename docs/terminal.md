@@ -7,8 +7,8 @@ variables advertise. Every one of these is best-effort and degrades quietly
 
 Read on when the output looks wrong: escape codes in a log file, no color
 in CI, an image that won't draw, or a surface that needs to be linear for a
-screen reader. Start with the `terminal` check in `camy doctor`, which
-names what this terminal does and doesn't support.
+screen reader. Start with the `render` row in `camy doctor`, which says how
+camy draws in this terminal.
 
 ```bash
 camy doctor
@@ -81,6 +81,43 @@ by accident.
 `TERM=dumb` does double duty: it forces color off and switches `camy` into
 [accessible mode](#accessible-mode).
 
+### Themes
+
+`camy` wears the theme you picked in the Camy app, your own accent color
+and custom themes included. The setting is `theme`, and its default, `app`,
+follows the app. To keep one theme here whatever the app shows, name it:
+
+```bash
+camy config set theme forest
+camy config set theme app      # follow the app again
+```
+
+The names are `camy`, `twilight`, `rust`, `sepia`, `ink`, `sage`, `indigo`,
+`rose`, `gold`, `crimson`, `sky`, `lilac`, `charcoal`, `plum`, `forest`,
+`midnight`, `ember`, `mist`, `sunset`, `ocean`, `meadow`, `nebula` and
+`storm`. Any other name is a usage error (exit 2), and nothing is saved.
+`camy config list` shows which theme `app` comes to, as in
+`theme = app (midnight)`.
+
+Commands, ids and Camy's own marks take the theme's color. Labels, lines,
+times and hints take its gray. camy makes a color lighter or darker only as
+far as it needs to be readable on your terminal. Green, amber, red and the
+gold of an approval card mean the same in every theme, so they don't
+change, and neither do the words or your terminal's background. A theme
+with no color of its own, such as `ink`, marks commands in bold.
+
+A command never waits for the theme before it prints. It uses the one camy
+last saw, and asks camy.ai for the current one alongside its own work, so a
+theme you change in the app usually shows from the next command on. The
+full-screen app puts it on as soon as it has the answer. Offline, the last
+theme stays. Signing in or out forgets it.
+
+Themes need 256 colors or truecolor; a 16-color terminal keeps Camy's own
+colors. camy asks camy.ai for the theme only when `theme` is `app`, stderr
+is a terminal, and accessible mode, machine output and the `CI` variable
+are all off. Camy's own colors are used when you have picked no theme, or
+when the key can't read your account.
+
 ## Accessible mode
 
 ```bash
@@ -141,16 +178,17 @@ CAMY_GROUND=light camy status
 ```
 
 The palette has two grounds. `camy` picks one in order: `--ground`, then
-`CAMY_GROUND`, then the `COLORFGBG` variable some terminals export, then
-— on a real terminal, outside `tmux`, `screen` and CI, and not from a
-background job such as `camy status &` — a 120 ms query of the terminal's
-own background colour (OSC 11), and finally dark. A light
-terminal gets colours measured for a white ground; the accent stays the
-same. `camy doctor`'s `render` row names the ground it chose.
+`CAMY_GROUND`, then the `COLORFGBG` variable some terminals export, then — on
+a real terminal, outside `tmux`, `screen` and CI, and not from a background
+job such as `camy status &` — a quick query of the terminal's own background
+colour, and finally dark. A light terminal gets colours measured for
+a white ground; Camy's own accent stays the same, and a [theme](#themes) is
+adjusted to be readable on either. `camy doctor`'s `render` row names the
+ground it chose.
 
 A terminal that never answers colour queries, such as one opened by
 `docker run -t` or `ssh -tt` from a script, costs a command no more than
-that 120 ms wait.
+that short wait.
 
 ## The full-screen app and `--inline`
 
@@ -228,8 +266,8 @@ Hyperlinks are off in accessible mode, whenever stdout isn't a terminal,
 and whenever color is off (`NO_COLOR`, `CLICOLOR=0`, `--color never`, or a
 terminal with no color rung).
 
-A link in a table cell that has to be shortened to fit its column stays
-clickable, and keeps its styling up to the `…`.
+A link in a table cell that goes on to a second line stays clickable on
+each one.
 
 ## Inline images
 
@@ -278,14 +316,17 @@ Not every surface uses the full width:
 | Agent prose, email bodies, `camy docs` text | the prose measure: 72, or the content width when that is narrower |
 | Right-aligned rails (the command a row points at) | drop under their row below 64 columns |
 
-Below 60 columns every list stacks: the first and last cells on one line,
-the rest beneath. Nothing is squeezed — the least important column is
-dropped first, and a measured value is never truncated to make room.
-Widening `COLUMNS` past the caps changes nothing but the margin.
+Below 60 columns every list stacks: the first and last cells on one line when
+they fit, the rest beneath, and a cell wider than the window wraps at its
+words. In accessible mode a list that would cut a cell short takes this shape
+too, so nothing is cut. Nothing is squeezed — the least important column is
+dropped first, and a measured value is never truncated to make room. Widening
+`COLUMNS` past the caps changes nothing but the margin.
 
-In a table inside a reply, a cell too wide for its column is shortened
-with `…`, and the columns after it stay aligned even when the cut falls
-next to a wide character, such as an emoji.
+In a table inside a reply, a cell too wide for its column goes on
+underneath itself, so nothing in it is lost. A table with more columns than
+the window can hold prints one row at a time instead, each cell beside its
+own heading.
 
 The full-screen app measures again when you resize the window and lays the
 transcript out at the new width, so narrowing the window wraps lines and
@@ -293,28 +334,26 @@ tables instead of cutting off their ends.
 
 ## What `camy doctor` reports
 
-[`camy doctor`](reference/camy_doctor.md) includes a `terminal` check. It
-never fails the command — the exit code isn't affected — but it warns when
-either hyperlinks or inline graphics aren't available.
+[`camy doctor`](reference/camy_doctor.md) ends with two notes on the
+terminal, `render` and, when camy finds no inline graphics, `terminal`.
+Neither is a thing to fix, and neither affects the exit code.
 
 ```text
 $ camy doctor
   ...
-  · render      truecolor · dark ground (osc11) · 100 columns · hyperlinks yes
-  ! terminal    no inline graphics — iTerm2 or kitty unlock camy computer peek
+  · render     truecolor · dark ground (osc11) · 100 columns · hyperlinks yes
+  · terminal   no inline graphics — iTerm2 and kitty draw pictures here
 ```
 
 The `render` row answers "why is my output plain" in one line — the colour
-rung, the ground and how it was decided (`flag`, `env`, `COLORFGBG`,
-`osc11`, or `default`), the width, and whether hyperlinks are on; it ends
-in `accessible` when that mode is on. The `terminal` row's fix names the graphics-capable terminals; in
-this CLI the graphics they unlock are the inline image previews described
-above.
+rung, the ground and how it was decided (`flag`, `env`, `COLORFGBG`, `osc11`,
+or `default`), the width, and whether hyperlinks are on; it ends in
+`accessible` when that mode is on. The `terminal` row names two terminals
+that draw the inline image previews described above.
 
-The `graphics` half of that line is `yes` only when `TERM_PROGRAM` is
-`iTerm.app` or `TERM` contains `kitty` — narrower than the full
-inline-image detection above. WezTerm, for instance, draws images but
-doesn't count as `graphics: yes` in this specific check. When a capability
+That row is left out only when `TERM_PROGRAM` is `iTerm.app` or `TERM`
+contains `kitty` — narrower than the full inline-image detection above.
+WezTerm, for instance, draws images but still gets the row. When a capability
 you expect is missing, see [Troubleshooting](troubleshooting.md).
 
 ## Environment variables

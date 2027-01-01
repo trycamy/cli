@@ -1,9 +1,15 @@
 ## camy device install
 
-Install the resident agent as a per-user LaunchAgent (macOS, from the Camy app)
+Start Camy on this Mac by itself from now on (from the Camy app)
 
 ```
 camy device install [flags]
+```
+
+### Examples
+
+```
+camy device install
 ```
 
 ### Options
@@ -43,5 +49,5 @@ camy device install [flags]
 
 ### SEE ALSO
 
-* [camy device](camy_device.md)	 - Link this computer to your Camy account and run as a resident agent
+* [camy device](camy_device.md)	 - Link this computer to your Camy account, and answer what Camy asks to use on it
 

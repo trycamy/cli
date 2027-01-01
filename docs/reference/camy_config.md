@@ -2,6 +2,12 @@
 
 Settings — get, set, unset, list, edit
 
+### Examples
+
+```
+camy config
+```
+
 ### Options
 
 ```

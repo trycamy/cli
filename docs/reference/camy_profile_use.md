@@ -1,9 +1,15 @@
 ## camy profile use
 
-Switch the persisted default profile
+Switch the default profile
 
 ```
 camy profile use NAME [flags]
+```
+
+### Examples
+
+```
+camy profile use work
 ```
 
 ### Options

@@ -1,9 +1,15 @@
 ## camy vm ls
 
-Every VM you own, across roles
+Every workspace you have
 
 ```
 camy vm ls [flags]
+```
+
+### Examples
+
+```
+camy vm ls
 ```
 
 ### Options

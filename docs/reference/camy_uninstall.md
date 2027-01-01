@@ -6,6 +6,12 @@ Remove the binary; asks before touching config, state, or your keychain
 camy uninstall [flags]
 ```
 
+### Examples
+
+```
+camy uninstall
+```
+
 ### Options
 
 ```

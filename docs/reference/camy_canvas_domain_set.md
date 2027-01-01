@@ -6,6 +6,12 @@ Attach a custom domain — --clear removes it
 camy canvas domain set SITE DOMAIN [flags]
 ```
 
+### Examples
+
+```
+camy canvas domain set my-site www.example.com
+```
+
 ### Options
 
 ```

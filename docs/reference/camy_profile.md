@@ -6,6 +6,12 @@ Profiles: list, use
 camy profile [flags]
 ```
 
+### Examples
+
+```
+camy profile
+```
+
 ### Options
 
 ```
@@ -45,5 +51,5 @@ camy profile [flags]
 
 * [camy](camy.md)	 - Camy in your terminal — the same agent, memory, and cloud computer you run at camy.ai
 * [camy profile list](camy_profile_list.md)	 - List the profiles on this computer
-* [camy profile use](camy_profile_use.md)	 - Switch the persisted default profile
+* [camy profile use](camy_profile_use.md)	 - Switch the default profile
 

@@ -6,6 +6,12 @@ Create a task
 camy tasks add TITLE... [flags]
 ```
 
+### Examples
+
+```
+camy tasks add "call the bank"
+```
+
 ### Options
 
 ```

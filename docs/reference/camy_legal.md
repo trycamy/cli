@@ -2,6 +2,16 @@
 
 Camy's Terms of Service and Privacy Policy
 
+```
+camy legal [flags]
+```
+
+### Examples
+
+```
+camy legal
+```
+
 ### Options
 
 ```

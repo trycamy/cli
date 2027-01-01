@@ -1,6 +1,6 @@
 ## camy inbox send
 
-Compose and send a brand-new email — synchronous, no outbox, no undo
+Write a new email; it goes out once you tap Send in Camy
 
 ```
 camy inbox send TO... [flags]
@@ -9,9 +9,9 @@ camy inbox send TO... [flags]
 ### Examples
 
 ```
-  camy inbox send jordan@acme.com --subject "Redlines" --body "see attached"
-  camy inbox send a@x.com,b@y.com --subject Update --edit
-  camy inbox send a@x.com --subject "Standup" --body "…" --at 2h
+  camy inbox send jordan@acme.example --subject "Redlines" --body "see attached"
+  camy inbox send a@team.example,b@team.example --subject Update --edit
+  camy inbox send a@team.example --subject "Standup" --body "…" --at 2h
 ```
 
 ### Options

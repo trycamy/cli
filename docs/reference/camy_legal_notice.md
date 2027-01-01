@@ -6,6 +6,12 @@ Read the current Terms of Service and Privacy Policy notice
 camy legal notice [flags]
 ```
 
+### Examples
+
+```
+camy legal notice
+```
+
 ### Options
 
 ```

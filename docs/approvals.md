@@ -45,8 +45,8 @@ Three kinds of command still get a card:
 
 - A command that starts in the background on your machine.
 - The first `aws`, `gh`, or `gcloud` read in each chat, unless a grant covers
-  the command. A yes covers that tool's reads in that chat, for up to 30
-  days.
+  the command. A yes covers the reads camy knows for that tool, in that chat,
+  for up to 30 days; any other command of that tool gets its own card.
 - A trusted command after a file that decides what it does changes, such as
   `package.json` or a `Makefile`; the card names the file. An exact or
   `--prefix` grant also holds only in the folder it was given for.
@@ -63,7 +63,7 @@ older untyped 8-character form instead, for this release.
   `approve`, `deny` and `answer` among the checkpoints this profile listed
   or decided recently, so one that has run since still answers by its short
   id. One never seen is passed straight to the API, which reports it as not
-  found. `show` instead fails locally with "no pending checkpoint …". For
+  found. `show` instead fails locally with `no approval … is waiting`. For
   a typed short id it names the hex part without the `ap_` prefix
   (`ap_789a` comes back as `789a`).
 - A prefix that matches more than one pending checkpoint is a usage error
@@ -79,7 +79,7 @@ camy approvals show ap_789a
 
 [`camy approvals`](reference/camy_approvals.md) groups what is waiting by
 what the decision is — NEEDS AN ANSWER, WANTS TO RUN SOMETHING, WANTS TO
-SEND SOMETHING — one line per checkpoint: a typed short id (`ap_789a`),
+SEND SOMETHING — one row per checkpoint: a typed short id (`ap_789a`),
 what it wants in plain words, the detail, where the bite would land and how
 bad (`⌂ this machine · low · reversible`,
 `✉ leaves camy · high · not undoable`), and how long ago it arrived.
@@ -100,8 +100,11 @@ that `camy approvals --web` has every one.
 
 The list also shows other decisions waiting on you that are not
 checkpoints, such as a card or an agent run asking to go ahead. They sit
-under NEEDS AN ANSWER with `—` where the id would be, because `show`,
-`approve`, `deny`, and `answer` act only on checkpoints.
+under NEEDS AN ANSWER. A card from your feed shows its own id, such as
+`fd_30c4`, which [`camy feed show`](reference/camy_feed_show.md) opens; any
+other shows `—` where the id would be. `show`, `approve`, `deny`, and
+`answer` act only on checkpoints: `camy approvals show fd_30c4` exits 2 and
+points you at `camy feed show fd_30c4`.
 
 A checkout hold, the card Camy raises before it pays on a site
 ("Camy needs your OK before paying"), names the amount and the merchant
@@ -109,7 +112,7 @@ in its row's detail when camy.ai sends them. The amount comes first, so a
 column cut short loses the merchant name before the amount:
 
 ```text
-49.99 USD · Acme (acme.com)
+49.99 USD · Acme (acme.example)
 ```
 
 Two holds with different totals never collapse into one row.
@@ -215,23 +218,26 @@ response was recorded but the paused turn couldn't be restarted, the success
 line stands and a warning follows it on stderr.
 
 `approve` prints `✓ approved ap_789a — the turn resumes` only when a paused
-turn continues, and `✓ approved ap_789a` otherwise, such as for a connector
-write. `deny` prints
+turn continues, and `✓ approved ap_789a` otherwise, such as for a write that
+a task or a call queued, which no chat is waiting on. `deny` prints
 `○ rejected ap_789a — nothing happens; the agent moves on`, shortened to
 `— nothing happens` when no paused turn continues.
 
 The full-screen app's [`/approvals` picker](chat.md#slash-commands) reads
-camy.ai's answer the same way. A question there gets an answer box, never a
-yes, and a bulk approve skips questions and says so. `a` on the rows you
-marked first shows what each one will do, with the rows its own card
-shows, then asks once:
+camy.ai's answer the same way. Each row shows its own question, or what it
+would do. A question there gets an answer box, never a yes, and a bulk approve
+skips questions and says so. A request that only camy.ai can decide reads
+`on camy.ai`: it can't be marked, and Enter tells you where to decide it. `a`
+on the rows you marked first shows what each one will do, with the rows its
+own card shows, then asks once:
 
 ```text
 approve all 3? y approves them · anything else goes back
 ```
 
 `y` approves exactly the approvals shown, and any other key returns to the
-list with your marks kept. A checkpoint settled somewhere else leaves the
+list with your marks kept. `d` on the rows you marked asks for a second `d`
+before it denies them. A checkpoint settled somewhere else leaves the
 list with camy.ai's account as its note, and one camy.ai still holds open
 stays.
 
@@ -265,9 +271,9 @@ the chat that delegated it), and when camy can't read that, to the last chat
 you were in on this profile. With none available, it prints a note and exits
 0 without streaming anything.
 
-An approval that continues no paused turn, such as a connector write, has
-nothing to stream: `approve --wait` prints
-`nothing to stream — this decision doesn't resume a turn` and exits 0.
+An approval that continues no paused turn, such as a write a task or a call
+queued, has nothing to stream: `approve --wait` prints
+`nothing to follow — this decision doesn't start anything` and exits 0.
 
 Attaching takes a moment. The resume is spawned on the server
 asynchronously, so the CLI waits up to 120 seconds before it trusts that the
@@ -313,34 +319,35 @@ where the bite lands (`lane`), how bad (`risk`), where it came from
 it is its own line beneath the card, with its keys, and
 `[y/N/o(pen web)]` is unchanged.
 
-The body shows the summary as plain text, without markdown marks (a link
-keeps only its label; `--json` keeps the original text), capped at a few
-lines, with a "… +N more — o opens the full card" marker when it runs long.
-For a local command it shows the verbatim command instead, wrapped but never
-truncated, so nothing risky can hide past a cutoff: each argument quoted the
-way a shell reads it back, with any control or invisible character spelled
-out. When the command runs in a folder other than the project root, the card
-names it (`runs in <folder> — your real computer, not the cloud VM`). When
-the run would get more than the usual sandbox, an amber line under the
-command says so; see
-[The boundary, and the sandbox](local-bridge.md#the-boundary-and-the-sandbox).
-A command card can also state how this machine confines commands, the same
-sentence `camy --version` prints, but only once per connection: the first
-command card you actually see may not carry it if an earlier one was
-answered for you, so `camy --version` is the dependable place to read it. A
-local file write shows the verbatim path the same way, then what the write
-would actually change: when the file already exists, a diff against the
-copy on disk, capped with an "o opens the full card" note if it runs long,
-or why no diff could be read. When the diff is empty the card says the file
-already has these contents, or that only its line endings or its final
-newline change, for example
-`only line endings change — LF (\n) becomes CRLF (\r\n)`. When the file is
-new there's nothing to diff against, so the card shows its line count and
-size instead. Whenever no diff is shown — a new file, or a diff that
-couldn't be read — a preview of the content that will be written follows.
-When the write asks for a file mode, a `mode 0755`-style row shows it, with
-the caution `other accounts on this computer could change this file` when
-the mode lets them.
+The body shows the summary as plain text, without markdown marks (a link keeps
+only its label; `--json` keeps the original text), capped at a few lines, with
+a "… +N more — o opens the full card" marker when it runs long. For a local
+command it shows the verbatim command instead, wrapped but never truncated, so
+nothing risky can hide past a cutoff: each argument quoted the way a shell
+reads it back, with any control or invisible character spelled out. When the
+command runs in a folder other than the project root, the card names it
+(`runs in <folder> — your real computer, not the cloud VM`). When the run
+would get more than the usual sandbox, an amber line under the command says
+so; see [The boundary, and the
+sandbox](local-bridge.md#the-boundary-and-the-sandbox). A command card can
+also state how this machine confines commands, the same sentence
+`camy --version` prints, but only once per connection: the first command card
+you actually see may not carry it if an earlier one was answered for you, so
+`camy --version` is the dependable place to read it. A local file write shows
+the verbatim path the same way. When that path really leads somewhere else,
+through a link for example, a line under it says `this path leads to <place>`.
+Then comes what the write would actually change: when the file already exists,
+a diff against the copy on disk, capped with an "o opens the full card" note
+if it runs long, or why no diff could be read. When the diff is empty the card
+says the file already has these contents, or that only its line endings or its
+final newline change, for example
+`only line endings change — LF (\n) becomes CRLF (\r\n)`. When the file is new
+there's nothing to diff against, so the card shows its line count and size
+instead. Whenever no diff is shown — a new file, or a diff that couldn't be
+read — a preview of the content that will be written follows. When the write
+asks for a file mode, a `mode 0755`-style row shows it, with the caution
+`other accounts on this computer could change this file` when the mode lets
+them.
 
 In the full-screen app a card too tall to fit above the prompt scrolls in
 place: its heading stays, its rows start at the first one, and a row under
@@ -348,21 +355,37 @@ them counts what is above and below, such as
 `↓ 40 lines below · read on: wheel · ⇧↓ · PgDn`. The wheel, Shift+↓ and
 PgDn read on, and a page moves one row less than the card shows, so no row
 is skipped. At the top of the card, scrolling up moves the chat when the
-screen has room to show it. On the card for a local command, the row that
-says where it runs stays in view, and so do the card's notes and cautions
-as far as the screen has room, and `y` or `a` is taken only once the last
-line of the command has been on screen. A note or caution that has no room
-to stay in view scrolls after the command, and the yes waits for that too.
-Until then the hint reads
-`a yes waits until the end of the command has been on screen`, the key bar
-leaves `y` and `a` out, and a yes sent early sends nothing: the hint says
-`not sent · the end of the command has not been on screen yet`. `N` and
-Esc work at any time, and so does `o` on a card that offers it; after `o`
-the card starts again at its first row. A card that asks for the word
-`outside` holds that word back the same way, and any other answer still
-refuses at once. In a very small window the yes may never be taken: make
-the window larger. With `--inline` or `--accessible` the card is drawn
-whole.
+screen has room to show it.
+
+A card headed `APPROVAL` that scrolls like this takes a yes only once its
+last line has been on screen, whether it is an email, a payment, a file
+edit, or a connected app's write. On the card for a local command the yes
+waits for the last line of the command: the row that says where it runs
+stays in view, and so do the card's notes and cautions as far as the screen
+has room. A note or caution that has no room to stay in view scrolls after
+the command, and the yes waits for that too. Until then the hint counts what
+is left:
+
+```text
+a yes waits until the end of the card has been on screen · 12 lines to go
+```
+
+On a command's card it says `the end of the command`. The count is left off
+when the window has no room for it. Meanwhile the prompt and the key bar
+leave out the letters that say yes, so `approve? [y/N/o(pen web)]` reads
+`approve? [N/o(pen web)]`, and on a card that lists its answers the rows that
+approve are drawn quiet. A yes sent early sends nothing: the hint says
+`not sent · the end of the card has not been on screen yet`.
+
+Saying no doesn't wait for the end: `N` refuses, and Esc leaves the card
+waiting. Neither does `o`, on a card that offers it; after `o` the card starts
+again at its first row. Only a card's [first
+moment](#when-a-card-opens-while-you-type) takes no Enter or Esc. A card that
+asks for the word `outside` holds that word back the same way, and any other
+word still refuses at once. The read-first card below, and a card that wants
+an answer rather than a yes, hold nothing back. In a very small window the yes
+may never be taken: make the window larger. With `--inline` or `--accessible`
+the card is drawn whole, and nothing is held.
 
 A write camy.ai marks as one to an existing file Camy hasn't read draws the
 read-first card instead, headed `Camy hasn't read <file>`. It shows only the file's path,
@@ -379,17 +402,19 @@ search block no longer matches the file, the card says why where it can,
 and shows the proposed search-and-replace blocks instead. A write or edit
 to a file that runs on its own, such as a shell startup file, a git hook or
 git config file, a CI workflow, `package.json`, or a `Makefile`, carries the
-warning `this file runs on its own — read every line` under the path.
+warning `this file runs on its own — read every line` under the path. So does
+one whose path leads to such a file under another name.
 
 A connector write draws as a box headed by the connection and what the tool
 does, in plain words (`Linear · create issue`), with one row per value as
-it will be sent. A value longer than 600 characters is cut and ends
-`… (+N chars)`, and the box then says a value is cut short there and that
+it will be sent. A value is shown whole, however long. When one arrives
+ending in `…`, the box says it is cut short there and that
 `camy approvals show ID --json` prints it whole, a queued write's box
 included. camy draws a connector box only for an
 approval camy.ai marks as a connector write. Every other approval,
 including an email, a calendar write, or a payment, shows its arguments on
-the plain card, each long value cut the same way. On either one, an invisible
+the plain card, each value whole. On either one, spaces and indentation are
+kept as they are (a tab shows as four spaces), and a control or invisible
 character in a value is spelled out.
 
 What answers it depends on the kind:
@@ -403,6 +428,14 @@ What answers it depends on the kind:
 | Question | `answer (empty rejects):` | anything typed answers; nothing typed rejects. |
 | Choice | `pick (1 or 1,3) or type — empty rejects:` | a number or comma-separated numbers picks by position, and an option's id or label picks it too; other text is sent as free text; nothing typed rejects. A card takes several picks only when the question asks for several. The prompt offers only what the card takes: `pick (1)` on a card that takes one pick, and no `or type` on one that takes no free text. A number that isn't an option, two picks on a one-pick card, or text the card can't take is refused with the options listed, and the card asks again. |
 | Form | one prompt per field, in order; a card that asks several questions at once is a form with one field per question | a required field re-prompts if left blank; an optional field may be left blank. A value the field can't take, such as a word in a number field (`nan` and `inf` included), prints why and asks for that field again. A field that takes one pick from its options lists them numbered (`pick 1-N`) and asks again for anything else; one that takes several picks or free text shows its options after the question and takes any text. A field that asks for a file is skipped: the terminal can't attach a file to a card. Each answer goes back to its own question. |
+
+In the full-screen app and with `--inline`, a yes-or-no card reads two more
+things without taking them as a no. A line that starts with `/` is a command:
+one that only reads runs at once, any other is queued, and the card stays. A
+word that looks like a mistyped yes, such as `yy` or `yep`, sends nothing:
+`that is not a yes or a no, so nothing was sent. Type y or n, then press enter`.
+On a card that lists its answers, a number that names no row sends nothing
+either.
 
 When camy.ai sends a question card with several questions, the command
 line asks it one step at a time, each numbered (`1/4`), with two lines of
@@ -426,17 +459,18 @@ still waiting — camy chat attach --chat <chat id> asks it again, with your typ
 
 Prompts read `/dev/tty` directly, never stdin — piping input at a
 [`camy chat`](reference/camy_chat.md) turn (`echo y | camy chat "..."`) can
-never answer a checkpoint, by design. Anything typed before a prompt
-appears is discarded, so only keys you press once you can see the card
-answer it. Every piece of server text shown on a card — the summary,
-choice labels, field descriptions — is sanitized before it reaches your
-terminal.
+never answer a checkpoint, by design. Anything typed before such a prompt
+appears is discarded, so only keys you press once you can see the card answer
+it; the full-screen app has [its own rules](#when-a-card-opens-while-you-type)
+for that. Every piece of server text shown on a card — the summary, choice
+labels, field descriptions — is sanitized before it reaches your terminal.
 
-When the card is approved somewhere else while its prompt is up, on the web,
-in the app, or in another terminal, the prompt closes on its own, prints
-`approved elsewhere`, and the turn goes on with what that decision started.
-A denial, an answer, or an expiry somewhere else closes it the same way,
-without the note.
+When the card is settled somewhere else while its prompt is up, on the web,
+in the app, or in another terminal, the prompt closes on its own, says how in
+one line, and the turn goes on with what that decision started. The line is
+`approved elsewhere`, `rejected elsewhere`, `answered elsewhere`, or
+`cancelled elsewhere`; for a card whose time ran out it is
+`ap_789a expired before anyone answered — nothing ran`.
 
 Your answer is judged by what camy.ai says came of it. The `✓` line appears
 only for an answer camy.ai took, and says `— the turn resumes` only when a
@@ -447,6 +481,36 @@ prints camy.ai's account instead and the turn keeps streaming:
 ```text
 too late — it was already approved and is running; your denial changed nothing
 ```
+
+When the connection drops as you answer and camy.ai never got your answer,
+the card is drawn again under
+`your answer did not reach camy.ai. Here is the card again.` camy doesn't send
+the earlier answer by itself. When the answer couldn't be sent at all, camy
+says `your answer did not reach camy.ai`, the card keeps waiting, and a
+one-shot `camy chat` exits 1.
+
+### When a card opens while you type
+
+In the full-screen app and with `--inline`, a card can arrive while your hands
+are on something else. It doesn't take those keys as its answer:
+
+- With a message in the box, your keys stay with the message, and Enter
+  queues it. The hint reads
+  `you are still typing a message. Press tab to answer the card above`. Tab
+  gives the keys to the card, and the message stays in the box.
+- For its first moment, a card takes no Enter and no Esc: `enter came too soon, so nothing was sent. Wait a second, then press it again`.
+  Letters you type in that moment go into the box as a message, except on a
+  card that asks for a private number.
+- A key meant for a list or pane the card replaced isn't used, and the hint
+  says so. Enter then does nothing on that card until you choose a row or type
+  an answer.
+- When a card closes while you are answering it, what you typed goes to the
+  box, and Enter asks before it sends it:
+  `not sent: that card had closed. Press enter again to send this as a message`.
+  A private number never goes to the box.
+
+A card you open yourself from `/approvals` starts with an empty answer line,
+and the Enter that opened it doesn't answer it.
 
 ### `a` on a local command card
 
@@ -603,15 +667,15 @@ server's internal replay data — and carries these fields:
 }
 ```
 
-`parameters` holds the checkpoint's tool arguments as camy.ai stores them.
-For a local command that includes its `argv` and `cwd`; for other kinds,
-such as connector writes, it is the checkpoint's own argument envelope. A
-checkpoint's `family` is `"checkpoint"` and its `subject_id` is its
-`checkpoint_id`. A row that is a different kind of decision carries its own
-`family` and `subject_id`, an empty `checkpoint_id`, and null `chat_id`,
-`tool_name`, `parameters`, `status` and `created_at`; `kind`, `prompt` and
-`expires_at` are filled from the decision. The checkpoint verbs can't act on
-it, so filter on `family` before piping `checkpoint_id` into `approve`.
+`parameters` holds the checkpoint's tool arguments. For a local command that
+includes its `argv` and `cwd`; for other kinds, such as connector writes, it
+is the checkpoint's own argument envelope. A checkpoint's `family` is
+`"checkpoint"` and its `subject_id` is its `checkpoint_id`. A row that is a
+different kind of decision carries its own `family` and `subject_id`, an empty
+`checkpoint_id`, and null `chat_id`, `tool_name`, `parameters`, `status` and
+`created_at`; `kind`, `prompt` and `expires_at` are filled from the decision.
+The checkpoint verbs can't act on it, so filter on `family` before piping
+`checkpoint_id` into `approve`.
 
 A row also carries `action_version` when the request has one: the version
 of the request the row shows. Reading the list with `--json` counts as being
@@ -625,7 +689,7 @@ leaves executing rows out. A checkout hold's row also carries `merchant` and
 
 ```json
 {
-  "merchant": "Acme (acme.com)",
+  "merchant": "Acme (acme.example)",
   "amount": {"value": "49.99", "currency": "USD"}
 }
 ```
@@ -658,10 +722,10 @@ one: `"pending"` when the turn is resuming, `"unconfirmed"` when the
 response was recorded but the turn couldn't be restarted. Only
 `"unconfirmed"` prints the warning on stderr in human mode.
 
-When camy.ai reports them, the object also carries `status`, the state
-camy.ai settled the checkpoint in, and `resumed`, whether a paused turn
-continues; `resumed` is false for a decision that continues no turn, such
-as a connector write. `already_resolved: true` means another surface had
+When camy.ai reports them, the object also carries `status`, the state camy.ai
+settled the checkpoint in, and `resumed`, whether a paused turn continues;
+`resumed` is false for a decision that continues no turn, such as a write a
+task or a call queued. `already_resolved: true` means another surface had
 decided it first.
 
 With two or more ids, `approve`, `deny`, and `show` print an array instead,
@@ -721,7 +785,9 @@ When a turn under `--json` pauses on a checkpoint, in a
 ```
 
 Every key above is always present, as a string that may be empty.
-`description` is the command or the arguments you'd be approving. A choice
+`description` is the command or the arguments you'd be approving. Where it
+lists arguments, a value longer than 600 characters is cut and ends
+`… (+N chars)`; `camy approvals show ID --json` has it whole. A choice
 checkpoint adds `choices` (`[{id, label, description}]`), and a form adds
 `fields` (`[{key, title, type, required}]`, with `description` and `enum`
 when a field has them). Anything that looks like a secret is redacted from

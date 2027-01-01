@@ -21,6 +21,12 @@ Installs managed by Homebrew, npm, pip, pipx or uv are left to their package man
 camy update [flags]
 ```
 
+### Examples
+
+```
+camy update
+```
+
 ### Options
 
 ```

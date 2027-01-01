@@ -6,6 +6,12 @@ Who can reach a published site
 camy canvas access SITE [flags]
 ```
 
+### Examples
+
+```
+camy canvas access my-site
+```
+
 ### Options
 
 ```

@@ -1,6 +1,16 @@
 ## camy device
 
-Link this computer to your Camy account and run as a resident agent
+Link this computer to your Camy account, and answer what Camy asks to use on it
+
+```
+camy device [flags]
+```
+
+### Examples
+
+```
+camy device
+```
 
 ### Options
 
@@ -40,11 +50,12 @@ Link this computer to your Camy account and run as a resident agent
 ### SEE ALSO
 
 * [camy](camy.md)	 - Camy in your terminal — the same agent, memory, and cloud computer you run at camy.ai
-* [camy device enroll](camy_device_enroll.md)	 - Link this Mac to your Camy account — zero capabilities until you grant one
+* [camy device enroll](camy_device_enroll.md)	 - Link this Mac to your Camy account; it can do nothing until you allow something
 * [camy device forget](camy_device_forget.md)	 - Forget this Mac's link — its key, record and trail
-* [camy device install](camy_device_install.md)	 - Install the resident agent as a per-user LaunchAgent (macOS, from the Camy app)
-* [camy device logs](camy_device_logs.md)	 - The resident agent's own stdout/stderr
+* [camy device install](camy_device_install.md)	 - Start Camy on this Mac by itself from now on (from the Camy app)
+* [camy device logs](camy_device_logs.md)	 - What Camy wrote while it ran on this Mac
+* [camy device resume](camy_device_resume.md)	 - Let Camy run on this computer again after camy stop
 * [camy device scope](camy_device_scope.md)	 - Grant, remove, or list what a linked computer may touch
-* [camy device status](camy_device_status.md)	 - This Mac's link to Camy — state, mode, scopes, last contact
-* [camy device uninstall](camy_device_uninstall.md)	 - Stop and remove the resident agent's LaunchAgent
+* [camy device status](camy_device_status.md)	 - This Mac's link to Camy: what it may touch, and when it last connected
+* [camy device uninstall](camy_device_uninstall.md)	 - Stop Camy on this Mac, and don't start it by itself again
 

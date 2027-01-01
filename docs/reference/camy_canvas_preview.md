@@ -6,6 +6,12 @@ Open the canvas in YOUR browser — a local checkout, no publish
 camy canvas preview [flags]
 ```
 
+### Examples
+
+```
+camy canvas preview
+```
+
 ### Options
 
 ```

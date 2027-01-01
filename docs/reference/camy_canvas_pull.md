@@ -6,6 +6,12 @@ Write the canvas files to a local directory
 camy canvas pull [DIR] [flags]
 ```
 
+### Examples
+
+```
+camy canvas pull ./site
+```
+
 ### Options
 
 ```

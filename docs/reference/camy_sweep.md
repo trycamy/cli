@@ -53,6 +53,6 @@ camy sweep review                every call it made, restorable
 
 * [camy](camy.md)	 - Camy in your terminal — the same agent, memory, and cloud computer you run at camy.ai
 * [camy sweep restore](camy_sweep_restore.md)	 - Bring a filed batch (or items) back
-* [camy sweep review](camy_sweep_review.md)	 - Every call the sweep made, restorable
+* [camy sweep review](camy_sweep_review.md)	 - Everything the sweep moved, each one you can put back
 * [camy sweep set](camy_sweep_set.md)	 - Move the dial
 

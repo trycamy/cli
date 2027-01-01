@@ -6,6 +6,12 @@ Pause a connection — nothing runs, rules are kept
 camy connectors pause NAME [flags]
 ```
 
+### Examples
+
+```
+camy connectors pause slack
+```
+
 ### Options
 
 ```

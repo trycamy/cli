@@ -52,10 +52,10 @@ camy schedule pause sc_31c0      hold it without deleting it
 ### SEE ALSO
 
 * [camy](camy.md)	 - Camy in your terminal — the same agent, memory, and cloud computer you run at camy.ai
-* [camy schedule create](camy_schedule_create.md)	 - Fire an instruction on a schedule
+* [camy schedule create](camy_schedule_create.md)	 - Have Camy do something on a schedule
 * [camy schedule delete](camy_schedule_delete.md)	 - Cancel a schedule
 * [camy schedule pause](camy_schedule_pause.md)	 - Pause a schedule
 * [camy schedule resume](camy_schedule_resume.md)	 - Resume a paused schedule
-* [camy schedule run-now](camy_schedule_run-now.md)	 - Fire a scheduled task now
-* [camy schedule update](camy_schedule_update.md)	 - Change a scheduled task's cron, timezone or delivery channels
+* [camy schedule run-now](camy_schedule_run-now.md)	 - Run a scheduled task now
+* [camy schedule update](camy_schedule_update.md)	 - Change when a scheduled task runs, or where it sends its result
 

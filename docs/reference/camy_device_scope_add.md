@@ -1,6 +1,6 @@
 ## camy device scope add
 
-Grant a capability over one or more paths
+Allow something in one or more folders
 
 ```
 camy device scope add PATH... [flags]
@@ -16,13 +16,13 @@ camy device scope add PATH... [flags]
 ### Options
 
 ```
-      --capability string     capability name for anything besides files.read/files.write
-      --expires string        RFC 3339 expiry — omit for a standing grant
+      --capability string     allow something besides reading and changing files, by its name
+      --expires string        when it ends, such as 2027-01-31T18:00:00Z; without it, it lasts until you remove it
   -h, --help                  help for add
-      --mode-ceiling string   the highest mode this grant is honored in (default: watching)
-      --network               allow outbound network for this grant (F6's allowlist still applies)
-      --read                  grant files.read on the given path(s)
-      --write                 grant files.write on the given path(s)
+      --mode-ceiling string   the highest mode this holds in (default: watching)
+      --network               let it reach the internet too
+      --read                  let Camy read in these folders
+      --write                 let Camy change files in these folders
 ```
 
 ### Options inherited from parent commands

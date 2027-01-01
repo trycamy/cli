@@ -14,7 +14,7 @@ persistent full-screen app instead — the same agent, kept open across many
 turns.
 
 This page covers both surfaces, plus `camy chats` for browsing and
-searching past sessions, `camy calls` for searching your call history,
+searching past sessions, `camy calls` for your call history,
 `camy mode` for choosing how deep the agent thinks, `camy crisis` for the
 crisis lines in your country, and the project-instructions and
 inline-image behavior that only show up while you're chatting.
@@ -36,9 +36,12 @@ is there to answer them.
 
 Each trace closes on its own line with what came back — `✓ 4 emails · 0.6s`, `✗ exit 1 · 0.4s`, `! awaiting approval`, or `! waiting for your answer` when the agent has asked you a question — so a turn reads as a ledger of what ran and what it found.
 
-A tool call on your computer names what it worked on: the file it read,
-the pattern it searched for, or the command it ran. One that failed says
-why (`failed: <reason>`).
+A trace says what the step does in words, not the tool's name. One on your
+computer names what it worked on: the file it read (`Reading notes.md`), the
+pattern it searched for, or the command it ran (`Running npm test`). One that
+failed says why (`failed: <reason>`). Camy's own small steps get a line only
+when they fail. Under `--json` the `tool_call` event still carries the tool's
+name.
 
 An action you approved closes on what really happened: `✗ failed` when it
 didn't run and `✗ exit N` when its command failed, never a ✓. When camy.ai
@@ -134,8 +137,8 @@ When the turn ends, camy exits with a code describing how it ended:
 | Exit code | Meaning |
 |---|---|
 | 0 | The turn completed normally. |
-| 1 | A runtime failure — an error in the turn itself, a dropped connection, or the turn was stopped or detached after Ctrl-C. |
-| 2 | Any usage error before the message is sent. Examples: nothing to say, an unknown `--tier`, `--temp` with `-c`/`--chat`, an `--attach` file that can't be read, is a folder, or is over 50MB, a `--chat` id that is too short, ambiguous, or matches none of your chats, or a message too large to send (see [stdin as context](#stdin-as-context)). Also the code while your account still needs your month and year of birth: camy says so and links the camy.ai page where you answer. |
+| 1 | A runtime failure — an error in the turn itself, a dropped connection, a message that never got an answer, an answer a restart cut short whose rest never came (see [below](#when-the-connection-drops-or-camyai-restarts)), a reply that couldn't be written out, such as to a full disk, or the turn was stopped or detached after Ctrl-C. |
+| 2 | Any usage error before the message is sent. Examples: nothing to say, an unknown `--tier`, `--temp` with `-c`/`--chat`, an `--attach` file that can't be read, is a folder, or is over 50MB, a `--chat` id that is too short, ambiguous, or matches none of your chats, piped input that isn't text, or a message too large to send (see [stdin as context](#stdin-as-context)). Also the code while your account still needs your month and year of birth: camy says so and links the camy.ai page where you answer. |
 | 3 | camy.ai refused your key, including a key that lacks the `chat:read` scope chat needs (the hint says how to sign in with it), and an account that has been closed because Camy is only for adults (camy links the page where you can ask for age verification). When the refusal is ambiguous, camy checks the key once more first, and a key that still works ends on 7 instead. |
 | 4 | A checkpoint needed approval and camy couldn't prompt for it (headless, `--no-input`, no controlling terminal, or `--json`) — or you pressed Ctrl-C while a prompt was open, or the request you answered had been edited somewhere else since its card was drawn. See [Approvals](approvals.md). |
 | 5 | Any rate limit: sending messages too fast, too many connections for your account or from your network, too many turns at once, or a rate-limited request before the turn starts (creating the chat, uploading an attachment). Each comes with a hint on when to try again. |
@@ -147,14 +150,15 @@ When the turn ends, camy exits with a code describing how it ended:
 The full, command-independent table lives in [Exit codes](exit-codes.md).
 
 In a human terminal, a completed turn ends in a quiet trailer on stderr —
-the tier the turn ran on, how long the turn took, the chat id — and a line
-of commands that continue it (`camy chat -c`, `camy chats show <id>`). The
+the tier the turn ran on, how long the turn took, the chat id — and the
+commands that continue it, one to a line (`camy chat -c`,
+`camy chats show <id>`). The
 tier reads `quick` or `agent`, or the two joined by an arrow, such as
 `quick → agent`, when camy.ai ran the turn on a different tier from the
 one it asked for. When camy.ai doesn't report the tier that ran, the
 trailer shows the tier the turn started with, and `agent` when there is
 none. If the turn approved something that
-ran, the line of commands leads with `undo any of it: camy chats show <id>`,
+ran, the commands lead with `undo any of it:` and `camy chats show <id>`,
 so you know where to look to undo it. A `--temp` turn prints none of
 this — there is nothing to show or continue.
 
@@ -171,6 +175,10 @@ running on camy.ai. For a saved chat, `camy chat attach`
 can rejoin a turn you let go of. A `--temp` turn you let go of keeps
 running on camy.ai too, but nothing can rejoin it, so press Ctrl-C twice to
 stop it. Either way camy exits 1.
+
+Closing the terminal window, or ending camy with `kill`, also ends a command
+the turn is running on your computer. One it started in the background goes
+on.
 
 A turn stopped from somewhere else, such as the web's stop button or
 another device, keeps whatever reply had already streamed, prints
@@ -259,6 +267,10 @@ silent stdin doesn't hang. A file redirected in (`< notes.txt`), or a pipe
 once data arrives, is read up to the 2MB cap, and camy waits for the pipe
 to close (or for 2MB) before it sends.
 
+Piped input has to be text. An image, an archive or another binary file is
+refused before anything is sent (exit 2, `what you piped in isn't text`);
+send it with `--attach` instead.
+
 Input that runs past 2MB is cut after the last whole line that fits, and
 the `stdin ·` note camy prints on stderr says so: it ends
 `· cut to the first 2 MB of <size>` for a redirected file, or
@@ -272,7 +284,7 @@ block pushes the message past that, camy uploads the block as an attachment name
 attachment alone), and says so on stderr:
 
 ```text
-· stdin is over 64 KB — attached as stdin.txt (310.4 KB)
+· what you piped in is over 64 KB — attached as stdin.txt (310.4 KB)
 ```
 
 A `--temp` chat never uploads on its own, so there a piped block that large
@@ -332,10 +344,22 @@ camy prints a 📎 receipt with an attachment id. Fetch it with:
 ```bash
 camy download <attachment-id>
 camy download <attachment-id> -o report.pdf
+camy download <attachment-id> -o ~/Downloads
+camy download <attachment-id> -o - > report.pdf
 ```
 
 By default the file lands under the server's own filename in your current
-directory; `-o` picks a different destination. camy refuses to write
+directory. `-o` picks a different destination:
+
+- A file path saves it under that name.
+- A folder that exists, or a path ending in `/`, saves it there under the
+  server's filename. A folder that doesn't exist is refused before anything
+  is fetched (`there is no folder <path>`, exit 1).
+- `-` prints the file to standard output, for a pipe or a redirect. It exits
+  2 when standard output is your terminal, and beside `--json`, which writes
+  there too.
+
+camy refuses to write
 through an existing symlink at the destination — even with `--force` — and
 refuses to overwrite an ordinary existing file unless you pass `--force`.
 
@@ -374,13 +398,19 @@ finished, so `camy chat attach` prints the chat's latest reply, read back
 from the transcript, under `nothing running — the chat's latest reply`
 and how long ago it was sent. Under `--json` it arrives as a `last_reply`
 event. When the chat's newest message has no reply yet, it says
-`nothing running — this chat is idle`.
+`nothing running — this chat is idle`. A chat camy.ai doesn't have is an
+error instead: `not found: …`, exit 1.
+
+`camy chat attach` exits 8 by the same rule as `camy chat`: only when you
+reject an approval and nothing comes after it.
 
 Right after an approval is answered, `camy chat attach` follows the turn
 the answer resumed and ends with that turn's reply once it finishes, also
 when the reply was stored on camy.ai without streaming to you. If the turn
 is still resuming after a while, it says
 `still resuming — camy chat attach --chat <id> picks it up`.
+
+### When the connection drops or camy.ai restarts
 
 You rarely need `attach` for a blip. If camy has to reconnect while a reply
 is streaming (in any chat but a `--temp` one), it catches up on the turn and
@@ -390,7 +420,23 @@ can't line the two up, it says so instead of guessing:
 In the full-screen app and the accessible REPL the note points at the
 chat's history instead (`the chat's history has all of it`). Under `--json`
 camy emits no event for the gap, so the `token` text may be missing a
-piece.
+piece. `camy chat attach` catches up the same way when its own connection is
+replaced.
+
+If the connection drops or camy.ai restarts, camy waits for the rest of the
+answer and picks it up when it can. If it can't, it exits 1 and says what to
+do:
+
+| Message | What to do |
+|---|---|
+| `your message did not reach camy.ai` | Send it again. |
+| `the connection dropped. It is not known if your message reached camy.ai` | Look at the chat with `camy chats show <id>` before you send it again. |
+| `camy.ai has your message, but no answer came` | `camy chat attach --chat <id>` looks for the answer. |
+| `camy.ai restarted before this answer was finished` | Run the command camy prints with it. |
+| `camy.ai can't run this right now` | Follow the hint camy prints with it. |
+
+A `--temp` chat can't be picked up again, so there camy can't look for the
+answer; send the message again yourself.
 
 Full flag reference: [camy chat attach](reference/camy_chat_attach.md).
 
@@ -575,12 +621,27 @@ Full flag reference: [camy chats](reference/camy_chats.md),
 ## Your call history
 
 ```bash
+camy calls
+camy calls show cl_3f2a
 camy calls search "the plumber"
 camy calls search "invoice" --filter need_you
 ```
 
-`camy calls` on its own lists your calls, newest first, and its one verb,
-`search`, finds a call by what was said on it.
+`camy calls` on its own lists your calls, newest first, 25 at a time: each
+with a short id such as `cl_3f2a`, the caller, the group it was sorted into,
+how long ago it came in, and its summary. `-L` (1 to 200) changes the page
+size and `--filter` narrows the list to one group. When there are more calls
+than the page shows, the first line says so (`25 of 39 calls`) and a line
+under the list gives the command for the next page, such as
+`camy calls --offset 25`.
+
+`camy calls show ID` opens one call: who it was with, when, how long it
+lasted, the summary, and what was said, when there is a word-for-word record.
+It takes the short id from the list, a longer prefix, or the full id.
+
+`camy calls search` finds a call by what was said on it. If
+`camy calls --help` doesn't list it, `camy calls search --help` shows its
+flags.
 
 The first line counts the hits (`4 calls matched`). Each call then shows
 the caller (the name when there is one, otherwise the number, otherwise
@@ -593,6 +654,8 @@ bold — or the call's summary when there is no matching excerpt.
   (exit 2), checked before the search is sent.
 - `-L`/`--limit` sets the page size: 1 to 200, 25 by default, most recent
   first.
+- `--offset N` skips the first N matches, so `--offset 25` is the second
+  page of 25.
 - The query is capped at 200 characters.
 
 With no hits it prints `no call matched "the plumber"`. When your
@@ -606,11 +669,15 @@ If searching calls isn't available on your account, the command prints
 (unavailable). Before 1.0.6 it exited 1; a script that checks for 1 there
 should check for 7.
 
-Under `--json` you get the server's response object untouched; the words
-that matched in each snippet stay wrapped in `[[` and `]]`.
+Under `--json`, `camy calls` prints an array of calls, and
+`camy calls --json --raw` the server's whole object, with the calls under
+`items` and its `counts`. `camy calls show --json` prints one object, with the
+call's `ai_summary`, its `transcript` and its times. `camy calls search`
+gives you the server's response object untouched; the words that matched in
+each snippet stay wrapped in `[[` and `]]`.
 
 Full flag reference: [camy calls](reference/camy_calls.md),
-[camy calls search](reference/camy_calls_search.md).
+[camy calls show](reference/camy_calls_show.md).
 
 ## The full-screen app
 
@@ -620,15 +687,27 @@ full-screen app: a persistent session that stays open across many turns
 instead of exiting after one. It keeps one connection alive for as long as
 you leave it running, so an approval answered from another terminal or the
 web while you're idle still shows up here without you having to reconnect.
-If that connection drops, the app heals it in place, and the dot at the end
-of the key bar says whether it's live. If a message can't go out because
+
+The full screen opens at once: you can type while the rest loads. If the
+connection can't be opened, the app says so once and stays open, and your
+next message tries again. A key camy.ai refuses still ends the launch.
+
+If the connection drops later, the app heals it in place, and the end of the
+key bar says `connected` or `reconnecting`. If a message can't go out because
 camy.ai can't be reached, the app says
 `not sent — camy.ai can't be reached; ↑ brings your message back`, and ↑
-recalls it. Once camy.ai refuses your key, the app stops trying: the dot
-stays dead, and the next message you send shows the sign-in error. A key
-that lacks a scope chat needs is refused the same way: the app says so
-once (`this key lacks a required scope — quit, then camy auth login`)
-instead of reconnecting over and over.
+recalls it. Once camy.ai refuses your key, the app stops trying, and the next
+message you send shows the sign-in error. A key that lacks a permission chat
+needs is refused the same way: the app says so once
+(`this key isn't allowed to do that — quit, then camy auth login`) instead of
+reconnecting over and over.
+
+A message camy.ai didn't take isn't lost. It goes back to the box, or to the
+front of [`/queue`](#slash-commands) when you are typing something else, and
+so does one whose turn you let go of with Esc before anything came back. After
+a turn that failed, the messages queued behind it wait instead of going out
+into the same failure:
+`1 message is still queued. It goes after the next one that is sent, or open /queue`.
 
 When the app picks up the chat you used last, it prints that chat's last
 exchange under `picking up where you left off`.
@@ -645,19 +724,19 @@ markdown source.
 
 ### The screen
 
-A masthead is pinned at the top: the mode, the chat, and how many things
-are waiting on you, with the local scope and the profile on the right. It
-stays on screen when you scroll up. The transcript scrolls between, and is
-laid out again when you resize the window: lines and tables wrap to the
-new width instead of being cut off, a URL or path too long for one line
-continues on the next and stays one link, and a code line keeps its
-indentation. At the bottom, directly above your input, sits
-the status row — what the turn is doing and for how long while it runs, the
-waiting card while one is up, a picker's count while one is open — then the
-hairline, the composer, a one-line hint, and a key bar drawn from the same
-table the keys come from, with a dot at its end that says whether the
-connection is live. `?` (or F1) on an empty composer opens a help overlay
-of those keys and every slash command.
+A masthead is pinned at the top: the mode, the chat, and how many things are
+waiting on you, with the local scope and the profile on the right. It stays on
+screen when you scroll up. The transcript scrolls between, and is laid out
+again when you resize the window: lines and tables wrap to the new width
+instead of being cut off, a URL or path too long for one line continues on the
+next and stays one link, and a code line keeps its indentation. At the bottom,
+directly above your input, sits the status row — what the turn is doing and
+for how long while it runs, the waiting card while one is up, a picker's count
+while one is open — then the hairline, the composer, a one-line hint, and a
+key bar drawn from the same table the keys come from, ending in `connected` or
+`reconnecting` (a narrow window leaves `connected` out to make room for the
+keys). `?` (or F1) on an empty composer opens a help overlay of those keys and
+every slash command.
 
 ### Composing
 
@@ -667,8 +746,18 @@ of those keys and every slash command.
   Each line of the draft gets the full width, and a line that runs past
   the edge scrolls to keep the cursor in view, with `…` marking the hidden
   side. An answer you type into a waiting card scrolls the same way.
+- The box shows at most five lines of a longer draft, around the cursor. ↑
+  and ↓ move through the rest, and the hint counts them
+  (`your message has 60 lines, and ↑↓ moves through them`).
 - Pasting text arrives as one block; line breaks inside a paste become
   literal newlines in the message instead of each one submitting early.
+- Esc clears the draft, and ↑ on the empty box brings it back. A cleared
+  draft is kept only while the app is open, never in the history file.
+- A message too large to send is refused before it goes out and stays in the
+  box.
+- A card that opens while you type leaves your keys with your message, and
+  Tab moves them to the card; see
+  [When a card opens while you type](approvals.md#when-a-card-opens-while-you-type).
 - Ctrl+R opens a reverse-search over your input history; type to filter,
   Ctrl+R again walks to older matches, Enter takes the match, Esc closes
   the search.
@@ -677,7 +766,7 @@ of those keys and every slash command.
 
 | Command | Does |
 |---|---|
-| `/approvals` | Opens a picker over pending checkpoints — the leash, inline. Type to filter by words or by id. Space marks rows; `a` first shows what each marked approval will do, then a single `y` approves exactly those (any other key goes back to the list with the marks kept); `d` denies every marked row at once. |
+| `/approvals` | Opens a picker over pending checkpoints — the leash, inline. Type to filter by words or by id; Page Up, Page Down, Home and End move through a long list. Space marks rows; `a` first shows what each marked approval will do, then a single `y` approves exactly those (any other key goes back to the list with the marks kept); `d`, then a second `d`, denies every marked row at once. A row that reads `on camy.ai` is decided there, not here. |
 | `/inbox` | Shows the inbox list, read-only, inline. |
 | `/status` | The right-now status pane. |
 | `/compact` | Summarizes older context on demand, and says so when there's nothing to compact. |
@@ -685,13 +774,13 @@ of those keys and every slash command.
 | `/jobs` | What's scheduled and when it next fires. |
 | `/vm` | Your cloud workspace. |
 | `/new` | Starts a fresh chat; the old one stays in `/chats`. |
-| `/chats` | Opens a picker over your chats, with archived ones left out; `/chat ID` switches straight to one by its short id, archived or not. A short id is looked up in the background (`loading /chat…`), and a message you send meanwhile goes to that chat once the app has switched. |
-| `/attach` | Rejoins this chat's turn if it is still running, or the card it is waiting on, as the line after a stop camy.ai didn't confirm suggests. With no chat open it asks `which chat?`. |
+| `/chats` | Opens a picker over your chats, with archived ones left out; `/chat ID` switches straight to one by its short id, archived or not. A short id is looked up in the background (`loading /chat…`), and a message you send meanwhile goes to that chat once the app has switched. If that chat doesn't open, the app says which chat you are still in, a message you sent meanwhile waits in `/queue`, and the next one you send asks first. |
+| `/attach` | Rejoins this chat's turn if it is still running, or the card it is waiting on, as the line after a stop camy.ai didn't confirm suggests. With no chat open it asks `which chat?`. It takes no file: to send one, use `camy chat --attach` in a shell. |
 | `/plan` | The agent's checklist for this turn, as a pane; the status row counts it (`3 of 5 done · /plan`). |
-| `/queue` | What is waiting to send when this turn ends. Enter steers the chosen message into the running turn now (`steered:`); it leaves the queue once the turn has taken it, or once the chat has saved it without this turn taking it in (`saved to the chat:`, never sent again), and otherwise goes next (`next:`). `d` drops it. A steered message the turn ended without using comes back to the top of `/queue` (`not used by that turn:`) and waits there: it never sends by itself, Enter sends it, and `d` drops it. |
+| `/queue` | What is waiting to send when this turn ends. Enter sends the chosen message into the running turn, or next when the turn can't take it; if the app says `saved to the chat:`, it is in the chat and isn't sent again. `d` drops it. A message you sent in that the turn didn't use, or one typed for a chat that did not open, waits here until you send it or drop it. |
 | `/usage` | Your plan and credits — the same pane as `camy plan`. Credits never appear on the status row. |
 | `/help` | Keys and commands (also `?` or F1). |
-| `/<verb>` | Any read-only camy verb — `/feed`, `/tasks`, `/canvas`, `/doctor`, `/schedule`, `/ledger`, `/connectors` … — runs through the same renderer into the transcript; one that only groups other verbs, such as `/local`, prints its help there. A verb that changes things, such as `/capture`, doesn't run: the app names the `camy` command to run from a shell instead. |
+| `/<verb>` | Any read-only camy verb — `/feed`, `/tasks`, `/canvas`, `/doctor`, `/schedule`, `/ledger`, `/connectors` … — runs through the same renderer into the transcript. So does one that reads under another verb, such as `/inbox show ID`. A verb that changes things, such as `/capture` or `/keys revoke ID`, doesn't run: the app names the `camy` command to run from a shell instead. A mistyped name gets the closest one (`Did you mean /inbox?`). |
 | `/quit` | Leaves — anything scheduled keeps running. |
 
 Esc stops any command the turn is running on this machine, asks the server
@@ -760,15 +849,18 @@ camy mode quick
 `camy mode` reads or sets how deep the agent thinks for chats on this
 profile: `agent` reasons with the full tool set, `quick` answers fast with
 fewer tools. With no argument it prints the current setting on stdout
-(`-q` doesn't hide it):
+(`-q` doesn't hide it), then the commands that change it:
 
 ```text
-mode: agent  — camy mode agent · camy mode quick
+  mode: agent
+
+  camy mode agent  full tools
+  camy mode quick  fast, few tools, fewer credits
 ```
 
 For a script, use `camy mode --jq .mode`, which prints the setting by
 itself, or `camy mode --json`, which prints it as `mode` in a JSON object.
-Don't use `$(camy mode)`, which captures the whole line.
+Don't use `$(camy mode)`, which captures all of it.
 
 With `agent` or `quick` it persists the choice. The full-screen app's and
 the REPL's `/mode` slash command read and write the exact same persisted
@@ -874,21 +966,23 @@ that Camy is an AI. An `error` event
 usually ends the stream, but after a failed attach or a restarting server
 camy can retry and keep streaming, so read the last event and `$?`, not the
 first `error` event. An `error` event's `code` is never empty (`turn_error`
-when the turn itself failed). Frames with no dedicated event type of their own —
-`response_envelope`, `chain_progress`, `plan_updated`, and anything new the
-server adds — pass through as `{"type": "<frame type>", "data": {…}}` when
-they name this turn's chat. Another chat's frames never pass through, and
-neither do account-wide notices or keepalive frames. Frames that name no
-chat pass only when camy can tie them to this turn: a card this turn is
-about (`checkpoint_resolved`, `action_confirmed`, `action_timeout`), so an
-approval resolving in another chat, or the backlog a fresh connection
-replays, never reads as an event of this turn; a Camy computer session this
-turn met (`computer_session_update`, `computer_session_resumed`); or one
-of the turn's own notices (`turn_queued`, `agent_notification`, `guardrail_warning`,
-`context_compacted`, `message_sent`, `session_handoff_offer`). [Scripting with
-camy](scripting.md) has the field-by-field table, the full stdout/stderr
-contract, `--jq`/`--template`, and the frozen exit-code table shared across
-every command.
+when the turn itself failed).
+
+When an answer is cut off, a `warning` event with the `code` `answer_cut_off`
+or `answer_parked` says that camy is waiting for the rest. If the rest doesn't
+come, or there is nothing to wait for, the stream ends on an `error` event
+with the same code, with no `final` or `done`. Two more `error` codes are
+about a message that got no answer: `delivery_unknown`, when camy can't tell
+whether camy.ai has it, and `no_answer`, when camy.ai has it but no answer
+came. All four errors exit 1; see [When the connection drops or camy.ai
+restarts](#when-the-connection-drops-or-camyai-restarts).
+
+Other events pass through as `{"type": "<name>", "data": {…}}` when they
+belong to this turn. Ignore the ones you don't know. `data` holds the fields a
+script can use, not every field camy.ai sends. Events from another chat never
+pass through. [Scripting with camy](scripting.md) has the field-by-field
+table, the full stdout/stderr contract, `--jq`/`--template`, and the frozen
+exit-code table shared across every command.
 
 Machine mode never prompts. A `checkpoint` event in `--json` mode means the
 checkpoint fails closed immediately (exit 4) rather than waiting for an

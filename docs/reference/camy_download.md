@@ -11,13 +11,14 @@ camy download ATTACHMENT_ID [flags]
 ```
   camy download 2f1c…-…-…   # name from the server
   camy download 2f1c…-…-… -o report.pdf
+  camy download 2f1c…-…-… -o ~/Downloads
 ```
 
 ### Options
 
 ```
   -h, --help            help for download
-  -o, --output string   destination path (default: the server's filename)
+  -o, --output string   save as FILE, or in FOLDER; - prints to standard output (default: the name camy.ai gives it, in this folder)
 ```
 
 ### Options inherited from parent commands

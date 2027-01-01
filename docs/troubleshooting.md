@@ -21,12 +21,11 @@ $ camy doctor
   ! path       not on PATH
                add /usr/local/bin to PATH
   ✓ version    v1.0.6 (darwin/arm64)
-  ! keychain   exit status 154
-               keys fall back to a 0600 file in the state dir
+  ! keychain   can't be used, so your key is kept in a private file instead
   ✗ auth       no key on profile default
                camy auth login
   · render     256 colours · dark ground (default) · 120 columns · hyperlinks no
-  ! terminal   no inline graphics — iTerm2 or kitty unlock camy computer peek
+  · terminal   no inline graphics — iTerm2 and kitty draw pictures here
 
   one thing is broken and everything below it is unknown, not fine
 camy: some checks failed
@@ -49,30 +48,34 @@ inline images:
 | `binary` | The path of the running executable. | No — always ok |
 | `path` | Whether the binary's directory is on `$PATH` — or, for an npm, pip, pipx or uv install, whether some `camy` on `$PATH` leads back to it. Only shown when it isn't. | No — warning only |
 | `version` | The installed version and platform. | No — always ok |
-| `keychain` | A round-trip write/delete against your OS keychain. | No — warning only |
+| `keychain` | A round-trip write/delete against your OS keychain. | **Yes**, when it doesn't answer. One that can't be used is a warning only |
 | `auth` | Whether a key is stored, and whether the server still accepts it. | **Yes** |
 | `api` | Reachability and latency to your `api_url`. Shown whenever a key is stored. | **Yes** |
 | `render` | How camy draws in this terminal: colours, light or dark ground, width, and hyperlinks. | No — a note |
-| `terminal` | Inline-image support in your current terminal. Only shown when it's missing. | No — warning only |
+| `terminal` | Inline-image support in your current terminal. Only shown when it's missing. | No — a note |
 
-Only `auth` and `api` can fail the command. Every other row is
-informational, so an otherwise-healthy machine with a flaky keychain, no
-`PATH` entry, or a plain terminal still exits 0.
+Only `auth`, `api` and a `keychain` that doesn't answer can fail the
+command. Every other row is informational, so an otherwise-healthy machine
+with a keychain camy can't use, no `PATH` entry, or a plain terminal still
+exits 0.
 
-When your key works but can't run commands on your cloud computer, a
-second `auth` line says so:
-`this key can't run commands on your cloud computer; run camy auth login to add that`.
+The `auth` row says what a stored key can do, as in `reads and chats`. A
+stored key that can write without asking you, such as one from an older
+sign-in, gets a second `auth` line:
+`this key can write, send and run without asking; camy auth login swaps it for one that only reads and chats`.
+It is a note, not a failure.
 [`camy auth status`](reference/camy_auth_status.md) prints the same line.
 
-Four things trip exit 1: not signed in, a stored key the server no longer
-accepts, an API camy can't reach at all, or an API that answers with an
-error. When the API can't be reached, the `api` row fails with the host that
-didn't answer. When it answers with an error, the row fails with
-`<host> answered with an error — <error>` and the fix is
-`try again in a moment`. Either way `auth` reads
-`not checked — needs the api`, so nothing is claimed about the key. A rate
-limit reads the same, but the `api` row is only a warning and doesn't fail
-the command.
+Five things trip exit 1: a keychain that doesn't answer, not signed in, a
+stored key the server no longer accepts, an API camy can't reach at all, or
+an API that answers with an error. A silent keychain is covered under
+[Keychain unreachable](#keychain-unreachable-and-the-0600-fallback). When the
+API can't be reached, the `api` row fails with the host that didn't answer.
+When it answers with an error, the row fails with `<host> answered with an
+error — <error>` and the fix is `try again in a moment`. Either way `auth`
+reads `not checked — needs the api`, so nothing is claimed about the key. A
+rate limit reads the same, but the `api` row is only a warning and doesn't
+fail the command.
 
 Add `--json` for a script-readable array of `{"name","ok","info"}` objects.
 Each carries `"warn": true`, `"note": true` and a `"fix"` string only when
@@ -91,20 +94,22 @@ camy doctor --json | jq '.[] | select(.ok == false)'
 When the server turns a request down for a reason camy has no name of its
 own for, the message carries the server's own sentence, and the request id
 follows when the server tagged the request. Most refusals (HTTP 400, 422
-and similar) put the HTTP status first:
+and similar) put the HTTP status last, as a code:
 
 ```text
-camy: HTTP 400: That code is invalid or has expired. Request a new one.
+camy: camy.ai couldn't do that: That code is invalid or has expired. Request a
+      new one. (code 400)
       request <id>
 ```
 
 A validation refusal (HTTP 422) names the field it didn't accept, as in
-`camy: HTTP 422: email: Field required`. A few statuses read differently. A
-409 is the server's sentence alone, with no status. A 404 reads
-`not found: <sentence>`. A 403 that camy can't read as anything more
-specific reads `blocked at the edge or forbidden: <sentence>`, with the hint
-`if this persists it's us, not you`. If the sentence doesn't tell you
-what to change, include that request id in a bug report; see
+`camy.ai couldn't do that: email: Field required (code 422)`. A few
+statuses read differently. A 409 is the server's sentence alone, with no
+status, and so is a 403 that gives its reason in a sentence. A 404 reads
+`not found: <sentence>`. A 403 with no such sentence reads
+`blocked at the edge or forbidden`, with the hint
+`if this persists it's us, not you`. If the sentence doesn't tell you what to
+change, include that request id in a bug report; see
 [Getting request IDs for support](#getting-request-ids-for-support).
 
 Many 403s do read as something more specific: a missing scope, a refused
@@ -117,8 +122,7 @@ from the canvas, or changing a published one, reads
 no hint: trying again won't change the answer. A command camy.ai refuses
 because AI processing is off for your account reads
 `Turn on AI processing to use this.` and exits 1, with no hint; versions
-before 1.0.7 read
-`blocked at the edge or forbidden` here.
+before 1.0.7 say `blocked at the edge or forbidden` here.
 
 A server fault (HTTP 5xx) is exit 1 as well, with the hint `try again`. It
 reads `camy.ai had a problem`, followed by `(request <id>)` when the server
@@ -147,20 +151,91 @@ a send scheduled with `--at`. When you gave no `--provider`, either one goes
 on with ` · if it didn't, retry with --provider gmail|outlook`. On the
 connection-failure card the same text is an `already sent?` row.
 
+### Camy can't be reached (exit 1)
+
+When a request gets no answer, a card titled `can't reach <host>` says what
+went wrong in a sentence, and names `camy doctor`, which checks the
+connection step by step:
+
+| The card says | What happened |
+| --- | --- |
+| `this computer can't find <host>.` | The name didn't resolve: no network, or a DNS problem. |
+| `<host> refused the connection.` | Something answered at that address and turned the connection away. |
+| `<host> didn't answer in time` | The request waited and nothing came back. |
+| `the secure connection to <host> failed — a proxy, or a clock that's off?` | TLS failed. Check the computer's date and time, then any proxy. |
+
+The card leaves out the address camy tried and the raw error. Add `-v` to
+see them as the `tried` and `failed` rows; `--json` always carries both in
+`details`.
+
+### That reply didn't come from Camy (exit 1)
+
+```text
+camy: that reply didn't come from Camy
+      a network with its own sign-in page answers like this. Open a browser,
+      sign in to the network, then try again
+```
+
+Hotel, airport and office networks can answer every address with a sign-in
+page of their own. camy reads that as a failure, so a change you asked for
+is never reported as done on the strength of it. Sign in to the network,
+then run the command again.
+
+`camy.ai sent a reply this version of camy can't read` is a different case:
+the reply wasn't a web page, but it wasn't what camy expected either. Try
+again, and if it repeats, run [`camy update`](reference/camy_update.md).
+
+### The disk is full (exit 1)
+
+Output that can't be written fails the command, so a file cut short never
+passes for a whole one:
+
+```text
+camy: couldn't write the output: the disk is full
+      the command ran, but what it printed is cut short
+```
+
+The command itself did its work, so check before you run one that changes
+something again. A command that failed for its own reason keeps its own
+exit code, and a reader that stops early, as in `camy runs | head`, is not
+an error.
+
+A setting that can't be saved reads
+`your settings in <path> weren't saved: the disk is full`, and an update
+reads `the update wasn't installed: the disk is full`, with how much space
+to free. In both, what you had stays as it was.
+
+### A mistake in the settings file (exit 1)
+
+When `config.toml` has a mistake in it, most commands stop with an error
+that names the file, and the hint `camy config edit opens it`. The commands
+that repair it still run, and so do `camy crisis`, `camy stop` and `--help`.
+See [When `config.toml` has a mistake](configuration.md#when-configtoml-has-a-mistake).
+
 ### Usage errors (exit 2)
 
 ```text
 $ camy approvals approve
-camy: requires at least 1 arg(s), only received 0
-      camy approvals approve --help shows usage
+camy: camy approvals approve needs an ID
+      camy approvals approve ID...
 ```
 
-A missing argument or an unknown flag. The hint names the exact `--help` to
-read.
+A missing argument, a word the command doesn't take, or an unknown flag.
+For the first two the hint is the command's own form; for an unknown flag
+it names the exact `--help` to read. A word too many is refused, never
+ignored:
+
+```text
+$ camy chat attach ch_1234
+camy: camy chat attach doesn't take "ch_1234"
+      camy chat attach
+```
 
 A value the CLI rejects locally — `--channel bogus`, `--timeout 5000`,
 [`camy mode`](reference/camy_mode.md) `fast` — is exit 2 too, but its hint
-names the flag's own contract, or there is no hint line at all.
+names the flag's own contract, or there is no hint line at all. A `--jq` or
+`--template` that doesn't parse is refused here too, before the command has
+done anything.
 
 A value the server would reject is caught the same way, before anything is
 sent: a `--limit` outside the range a listing accepts, or a
@@ -193,9 +268,17 @@ camy: unknown command "nosuchcmd" for "camy"
       camy --help lists its commands
 ```
 
-So is a help topic camy doesn't have, as in `camy help nope`, which reads
-``Unknown help topic [`nope`]``, and an `--api-url` or `CAMY_API_URL` that
-isn't a valid address:
+Some everyday words that aren't commands name the one that is:
+
+```text
+$ camy login
+camy: unknown command "login" for "camy"
+      did you mean camy auth login? camy --help lists its commands
+```
+
+A help topic camy doesn't have, as in `camy help nope`, is a usage error
+too, and reads ``Unknown help topic [`nope`]``. So is an `--api-url` or
+`CAMY_API_URL` that isn't a valid address:
 
 ```text
 $ camy --api-url not-a-url status
@@ -238,10 +321,11 @@ Every one of them has `camy auth login` as its fix. On the two expiry cards
 the hint `camy auth login — one click renews it` appears only in the
 `--json` error object.
 
-From 1.0.7, a profile named with `--profile`, `CAMY_PROFILE` or
-`default_profile` that this computer doesn't have reads
-`no profile named "<name>": camy auth status lists yours` instead, still
-exit 3. Check the name for a typo.
+A profile named with `--profile`, `CAMY_PROFILE` or `default_profile` that
+this computer doesn't have reads
+`no profile named "<name>": camy profile list shows yours` instead, still
+exit 3. Check the name for a typo. `camy profile use` refuses such a name
+with the same sentence, as a usage error (exit 2).
 
 A key from `CAMY_API_KEY` is the exception. From 1.0.7, when camy.ai refuses
 it, on ordinary commands and on the chat connection, camy says
@@ -316,24 +400,50 @@ reads `camy.ai had a problem` with the hint `try again`, and exits 7.
 
 ### Missing scope (exit 3)
 
+A key from `camy auth login` reads and chats. At a terminal, the first
+command that needs more asks you once, in your browser, and carries on by
+itself when you allow it; see [Scopes](authentication.md#scopes). A command
+that can't ask is refused instead:
+
 ```text
-camy: this key lacks a required scope
-      API key missing required scope(s): datasets:write — mint one: camy auth login --scopes +datasets:write
+camy: this key can read and chat — sending mail needs mail:write
+      camy auth login --scopes +mail:write adds it
 ```
 
-The key is valid but wasn't granted the scope the command needs. The hint
-starts with the server's sentence, then names the scope in the `--scopes`
-grammar: `+datasets:write` signs you in with the default scopes plus that
-one. When the server says any one of several scopes will do, the hint says
-`any one of them will do` and names the first. When it names no scope camy
-can read, the hint ends `mint a key that has it: camy auth login --scopes +<scope>`.
-`--scopes all` still grants every scope, if you want that instead.
+That happens in a script or a pipe, with `--no-input`, `--json`, `--jq` or
+`--template`, and with a key from `CAMY_API_KEY` or one you pasted or made
+on the web. The key is valid but wasn't granted the scope the command needs.
+The message starts `this key can only read` or `this key can't do that yet`
+when that is what camy knows about the key. `--scopes +mail:write` signs
+you in with the scopes this terminal's key already has plus that one. It
+can't help while `CAMY_API_KEY` is set, since that key wins: use a key that
+has the scope.
+
+At a terminal, turning the request down in the browser ends the command
+with `you turned it down`, exit 8, and leaving it unanswered ends it with
+`nobody answered in 10 minutes`, exit 1. Either way, nothing was done. Run
+the command again to be asked again.
+
+Scopes camy doesn't ask for in the browser read differently:
+
+```text
+camy: this key isn't allowed to do that
+      API key missing required scope(s): datasets:write — mint one: camy auth
+      login --scopes +datasets:write
+```
+
+The hint starts with the server's sentence, then names the scope in the same
+`--scopes` grammar. When the server says any one of several scopes will do,
+the hint says `any one of them will do` and names the first. When it names no
+scope camy can read, the hint ends `mint a key that has it: camy auth login
+--scopes +<scope>`. `--scopes all` still grants every scope, if you want that
+instead.
 
 Chat needs `chat:read`. A key without it stops a chat turn at once, with
-this refusal and a hint ending `camy auth login --scopes +chat:read`,
-instead of reconnecting again and again. The REPL or the full-screen app,
-open with nothing running, says it once, followed by
-`— quit, then camy auth login`.
+`this key isn't allowed to do that` and a hint ending `camy auth login
+--scopes +chat:read`, instead of reconnecting again and again. The REPL or
+the full-screen app, open with nothing running, says it once, followed by `—
+quit, then camy auth login`.
 
 A key that may not offer this computer's local tools to Camy isn't refused
 outright. The full-screen app says why once, in camy.ai's words or as
@@ -342,14 +452,12 @@ and the chat goes on without local tools. A one-shot `camy chat` goes on
 without local tools too and doesn't print the line.
 
 `workspace:exec`, which [`camy vm exec`](reference/camy_vm_exec.md) and
-[`camy vm shell`](reference/camy_vm_shell.md) need, is in the default set,
-so a plain `camy auth login` key has it. A key minted before the scope
-existed, or one minted without it on purpose, gets the refusal. That hint
-ends
-`run camy auth login to sign in again; the new key can run commands in your workspace`.
-`camy vm exec` reports the refusal as its own failure, exit 255.
-`camy auth status` and `camy doctor` warn about such a key before you
-try. See [Scopes](authentication.md#scopes).
+[`camy vm shell`](reference/camy_vm_shell.md) need, isn't in the default
+set, so the first of them you run asks for it in your browser. Where it
+can't ask, `camy vm exec` reads
+`this key can read and chat — running a command needs workspace:exec`.
+`camy vm exec` reports the refusal, and a request turned down or left
+unanswered, as its own failure, exit 255. See [Workspace](workspace.md).
 
 ### Checkpoint pending, in a script (exit 4)
 
@@ -373,9 +481,16 @@ doesn't stop here under `--no-input` or with no `/dev/tty`: it runs
 headless too. Under `--json`/`--jq`/`--template` the local bridge is off
 for the run, so no command runs on your machine.
 
-Resolve it out of band with [`camy approvals`](reference/camy_approvals.md)
-`approve`, `deny`, or `answer`; the whole model is in
-[Approvals](approvals.md).
+An email you send with [`camy inbox send`](reference/camy_inbox_send.md) or
+`camy inbox reply --send` can stop here too. When camy.ai holds it for your
+tap, the command exits 4 with camy.ai's own sentence and the hint
+`press Send in the Camy app or at camy.ai`, and, when camy.ai names the
+card, the `camy feed show` command that shows what will go out. Nothing
+failed, and sending it again isn't needed.
+
+Resolve a checkpoint out of band with [`camy
+approvals`](reference/camy_approvals.md) `approve`, `deny`, or `answer`; the
+whole model is in [Approvals](approvals.md).
 
 Add `--wait` to `approve`/`answer` to stream the resumed turn right there,
 re-join it later with [`camy chat attach`](reference/camy_chat_attach.md),
@@ -395,8 +510,8 @@ camy: rate limited
       retry in 12s
 ```
 
-The API returned HTTP 429. `GET` requests already retry up to four times on
-your behalf with server-driven backoff before giving up. A write never
+The API returned HTTP 429. `GET` requests already retry a few times on
+your behalf, waiting as the server asks, before giving up. A write never
 retries automatically, so a 5 from one of those is yours to retry.
 
 When the server sends a `Retry-After`, as seconds or as a date, the hint
@@ -478,6 +593,10 @@ sleeping workspace. Drop it to let the workspace wake normally, or start it
 yourself first with [`camy vm start`](reference/camy_vm_start.md). See
 [Workspace](workspace.md).
 
+[`camy vm stop`](reference/camy_vm_stop.md) exits 7 when the workspace was
+not stopped, as in `The workspace is still starting, so it wasn't stopped.`
+Run it again once `camy vm status` says it is running.
+
 With no workspace at all, `camy vm exec` doesn't create one on your
 behalf. It counts that refusal as its own failure, so it exits 255, not 7:
 
@@ -494,8 +613,9 @@ terminal; see [Only in the Camy app or at camy.ai](#only-in-the-camy-app-or-at-c
 A chat connection that camy.ai can't serve right now exits 7, not 1:
 
 - The connection is refused as it opens because the chat service is down
-  (HTTP 502, 503 or 504): `the chat connection couldn't be opened`, with a
-  hint naming the status and `camy doctor`.
+  (HTTP 502, 503 or 504): `the chat connection couldn't be opened`, with
+  the hint
+  `chat on camy.ai is down for a moment — retry shortly · camy doctor checks the connection`.
 - camy.ai couldn't take the connection or check your key just now:
   `camy.ai couldn't take this connection just now` or
   `camy.ai couldn't check your key just now`. Your key is fine.
@@ -506,8 +626,12 @@ A chat connection that camy.ai can't serve right now exits 7, not 1:
   `camy approvals approve --wait`, exits 7 straight away. A reconnect
   refused for the key or for rate exits 3 or 5 instead.
 
-Retry in a moment. A chat that is already mid-turn is different: it exits
-1 with a hint to rejoin it with
+Retry in a moment. A chat that is already mid-turn is different. When
+camy.ai restarts halfway through an answer, camy says
+`camy.ai is restarting. The rest of this answer comes in a moment` and
+waits a short while for the rest. If it doesn't come, the command exits
+1 with `camy.ai restarted before this answer was finished`, and the hint
+says how to pick it up, usually with
 [`camy chat attach`](reference/camy_chat_attach.md).
 
 ### Not on for your account yet (exit 7)
@@ -532,9 +656,18 @@ checkpoint that turn was waiting on.
 `camy approvals deny` itself always exits 0 on success: exit 8 belongs to
 the turn that got told no, not to the act of saying no.
 
-One non-chat case shares the code. Declining the browser sign-in exits 8
-with `you denied the sign-in — nothing was granted`. See
-[Approvals](approvals.md).
+Three cases outside a chat share the code:
+
+- Answering no to a `[y/N]` confirmation, such as the one before
+  `camy jobs cancel` or `camy tasks rm`, exits 8 with `nothing done`. With
+  nobody to ask and no `--force`, the same command exits 2 instead.
+- Declining the browser sign-in exits 8 with
+  `you denied the sign-in — nothing was granted`.
+- Turning down a command's request for
+  [another scope](#missing-scope-exit-3) exits 8 with
+  `you turned it down`.
+
+See [Approvals](approvals.md).
 
 ### Quit (exit 131)
 
@@ -550,8 +683,7 @@ If `camy doctor`'s `keychain` row warns, your OS keychain refused the
 scratch write-then-delete `camy` tried:
 
 ```text
-! keychain   exit status 154
-             keys fall back to a 0600 file in the state dir
+! keychain   can't be used, so your key is kept in a private file instead
 ```
 
 At sign-in, the same problem shows up as a note instead:
@@ -565,6 +697,23 @@ per-profile state directory, created and rewritten at mode `0600` so only
 you can read it. Signing in and everything else keeps working; you don't get
 OS-level key protection until the keychain is reachable again. See
 [Where keys are stored](authentication.md#where-keys-are-stored).
+
+A Mac home folder with no keychain at all, as on some build machines, gets
+a note instead of a warning: `none in this home folder`.
+
+A keychain that never answers is a failure. Your key may be in it, so camy
+can't check anything that needs the key, and `camy doctor` exits 1 after
+waiting a few seconds:
+
+```text
+✗ keychain   your keychain isn't answering
+             look for a window asking for your password, then run camy doctor again
+· auth       not checked — your key is in the keychain
+· api        not checked — needs your key
+```
+
+With `CAMY_API_KEY` set, camy doesn't need the keychain, so the row is a
+warning and the other checks go on.
 
 ## Updates
 
@@ -674,13 +823,18 @@ straight into a Homebrew `bin` folder updates in place. See
 
 `camy update` runs the new binary once before it reports success. If the
 new binary doesn't start, or doesn't report the version it was meant to be,
-camy puts the version you were running back in place and exits 1. That case
-prints no message of its own in a terminal, so run the update again with
-`--json` to see what happened:
+camy puts the version you were running back in place, says so and exits 1:
 
-```bash
-camy update --json
+```text
+camy: camy v1.0.4 didn't pass its check after install, so v1.0.3 is back in
+      place
+      try again later, or report it at https://camy.ai/support
 ```
+
+When there was no copy to put back, the message ends
+`and your old version couldn't be put back`, and the hint is the command
+that installs camy again. Under `--json` the same outcome is one object,
+which also says how the check failed:
 
 ```json
 {
@@ -704,6 +858,24 @@ the version you had with the installer, pinned with `CAMY_VERSION` (see
 keeps its copy only in a folder that belongs to root, so when the update
 folder is yours, as it is when `sudo` keeps your `HOME`, `staged` is
 `false` and there is nothing to put back.
+
+### When `camy update` can't confirm it's the newest release
+
+```text
+! can't confirm that's the newest release — the update channel last checked in Dec 28
+```
+
+`camy update` and `camy update --check` add this line when the release
+channel hasn't lately vouched that the version it offers is the newest. The
+update itself is unaffected: what was installed still passed the signature
+and checksum checks, and the exit code is the same as without the line.
+
+Run the command again in a day. If the line stays, compare the version with
+the [latest release](https://github.com/trycamy/cli/releases/latest), and
+report it at https://camy.ai/support if the channel is behind. Check that
+your computer's clock is right, too, since the date decides it. What the
+check proves is in
+[Is this the newest release?](verifying-releases.md#is-this-the-newest-release).
 
 ### Why `camy update` ignores `CAMY_DL_BASE`
 
@@ -734,7 +906,10 @@ file, or add the directory yourself.
 The `path` check only looks at the binary that is running right now. If a
 different, older `camy` sits earlier on your `PATH` — a stale Homebrew
 install, for instance — it won't catch that on its own. Run `which -a camy`
-to see every `camy` your shell can find.
+to see every `camy` your shell can find. The installer does say so when it
+finishes, as `another camy answers first`, with the command that removes
+the other one when it recognises it; see
+[When another camy answers first](installation.md#when-another-camy-answers-first).
 
 An npm install (`npm install -g @camy/cli`) is judged differently. The
 binary lives inside `node_modules`, and what sits on your `PATH` is the
@@ -851,8 +1026,8 @@ the chat WebSocket, which don't carry a request ID — see
 
 `-v` adds three more things: a one-line note on which credential source a
 command used (`auth: <prefix>… key from <source>`), the agent's per-step
-trace lines while a chat streams, and the underlying error when a chat
-connection can't be opened. Combine it with `--json` when something fails.
+trace lines while a chat streams, and the underlying error when a connection
+can't be opened. Combine it with `--json` when something fails.
 
 When filing a [bug report](../SUPPORT.md), include the output of
 [`camy version --json`](reference/camy_version.md) and `camy doctor` —
@@ -872,7 +1047,7 @@ terminal's own scrollback.
 
 camy needs `HOME` to be an absolute path, unless `XDG_CONFIG_HOME`,
 `XDG_STATE_HOME` and `XDG_CACHE_HOME` are all set to absolute paths. When
-it isn't, every command stops with exit 1:
+it isn't, most commands stop with exit 1:
 
 ```text
 camy: config: HOME is not an absolute path, so camy cannot find its config,
@@ -880,13 +1055,16 @@ camy: config: HOME is not an absolute path, so camy cannot find its config,
       and XDG_CACHE_HOME) to an absolute path
 ```
 
+`camy crisis`, `camy version`, `camy help`, `camy docs`,
+`camy completion` and any command's `--help` still run.
+
 A relative `XDG_*` value is ignored, and the default under `HOME` is used
 instead.
 
 | Directory | What it holds | Deleting it |
 | --- | --- | --- |
 | Cache — `~/.cache/camy` | Reserved. Nothing is written here today, so the directory usually doesn't exist. | Safe any time. [`camy uninstall`](reference/camy_uninstall.md) removes it if it's there. |
-| Per-profile state — `~/.local/state/camy/<profile>/` | The 0600 credential fallback file (only written when your keychain isn't reachable), your cached granted scopes and key expiry, the last chat id that [`camy chat`](reference/camy_chat.md) `-c`, `camy chat attach`, [`camy canvas`](reference/camy_canvas.md), and `camy approvals … --wait` fall back to, your chat input history, the chat mode you set with `camy mode`, any local-tool results still waiting to be replayed, your local-bridge trust grants, your answers about project instructions and about `aws`, `gh` and `gcloud` reads, and, for a day, the ids and versions of the approvals camy last showed you. | Revokes your trust grants, so every trusted command and path is prompted for again. Clears those answers too, so camy asks again. Loses your history and last-chat pointer, resets your chat mode to `agent`, and clears the cached scopes and expiry. A later `camy approvals approve` or `deny` then answers the request as it stands. |
+| Per-profile state — `~/.local/state/camy/<profile>/` | The 0600 credential fallback file (only written when your keychain isn't reachable), your cached granted scopes and key expiry, the app theme camy last saw, the last chat id that [`camy chat`](reference/camy_chat.md) `-c`, `camy chat attach`, [`camy canvas`](reference/camy_canvas.md), and `camy approvals … --wait` fall back to, your chat input history, the chat mode you set with `camy mode`, any local-tool results still waiting to be replayed, your local-bridge trust grants, your answers about project instructions and about `aws`, `gh` and `gcloud` reads, and, for a day, the ids and versions of the approvals camy last showed you. | Revokes your trust grants, so every trusted command and path is prompted for again. Clears those answers too, so camy asks again. Loses your history and last-chat pointer, resets your chat mode to `agent`, and clears the cached scopes and expiry. A later `camy approvals approve` or `deny` then answers the request as it stands. |
 | Update copy — `~/.local/state/camy/update/` | The `camy` binary you were running before your last [`camy update`](reference/camy_update.md), readable only by you, kept so a new version that doesn't start can be put back. One copy, shared by every profile; the next update replaces it. | Safe any time. The next `camy update` keeps a fresh copy before it swaps. |
 | `config.toml` — `~/.config/camy/config.toml` | Your settings, profiles, and aliases. | Resets everything to defaults. Doesn't touch your stored credential. |
 

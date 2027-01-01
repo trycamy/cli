@@ -6,6 +6,12 @@ Available workspace sizes, credits, and the GPU add-on
 camy vm sizes [flags]
 ```
 
+### Examples
+
+```
+camy vm sizes
+```
+
 ### Options
 
 ```

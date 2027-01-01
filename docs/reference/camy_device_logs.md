@@ -1,9 +1,15 @@
 ## camy device logs
 
-The resident agent's own stdout/stderr
+What Camy wrote while it ran on this Mac
 
 ```
 camy device logs [flags]
+```
+
+### Examples
+
+```
+camy device logs
 ```
 
 ### Options
@@ -43,5 +49,5 @@ camy device logs [flags]
 
 ### SEE ALSO
 
-* [camy device](camy_device.md)	 - Link this computer to your Camy account and run as a resident agent
+* [camy device](camy_device.md)	 - Link this computer to your Camy account, and answer what Camy asks to use on it
 

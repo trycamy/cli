@@ -1,9 +1,15 @@
 ## camy vm start
 
-Start the workspace (blocks until it's actually ready)
+Start the workspace, and wait until it's ready
 
 ```
 camy vm start [flags]
+```
+
+### Examples
+
+```
+camy vm start
 ```
 
 ### Options

@@ -18,7 +18,7 @@ and out of Camy without a chat turn.
 A job is a durable, multi-day piece of work — the kind that keeps firing
 over days, as opposed to a schedule, which fires one instruction on a
 timer. Jobs are created elsewhere, in a chat or by an agent; this area
-lists, searches, inspects, cancels, and nudges them.
+lists, searches, inspects, cancels, resumes, and nudges them.
 
 ### Listing jobs
 
@@ -37,7 +37,7 @@ still has a stale timestamp on the row, since a terminal job fires never.
 | Flag | Effect |
 | --- | --- |
 | `--status string` | one of `active`, `suspended`, `blocked`, `completed`, `failed`, `cancelled`, `needs_attention`; anything else is a usage error before any network call |
-| `-L, --limit int`, `--offset int` | page manually; `--limit` takes 1 to 100 (default 100), and anything else is a usage error before any network call |
+| `-L, --limit int`, `--offset int` | page manually; `--limit` takes 1 to 100 (default 100), `--offset` can't be negative, and anything else is a usage error before any network call |
 | `--all` | auto-paginate to the end |
 
 If a page fails partway through an `--all` sweep, the rows already fetched
@@ -56,11 +56,11 @@ camy jobs search "invoice" --offset 25
 
 Finds jobs by the words you set them up with and prints them in the same
 list as `camy jobs`, under a count of how many matched. When the page
-comes back full, a line under the list says more may match and names the
-flag for the next page:
+comes back full, more may match, and a line under the list is the whole
+command for the next page:
 
 ```text
-more jobs may match than this page shows — --offset 25 for the next page
+next page  camy jobs search invoice --offset 25
 ```
 
 A page past the last match says
@@ -87,7 +87,10 @@ camy jobs show jb_3f2a --web
 
 Shows one job as a pane. What it's stuck on comes first, if anything: a
 question nobody answered, with the `camy approvals answer` command that
-frees it, or the error from its last run. Then its title, schedule and next
+frees it; that the job is paused, or stopped and waits for you, and why, with
+the `camy jobs resume` command that starts it again; or the error from its
+last run. A job that stopped reads `Nothing is planned until you resume it`
+in place of a next fire. Then its title, schedule and next
 fire, last run, how its runs went, and, when the job has them, its
 progress, credits spent (fractions included, as in `12.5 spent`), and the
 chat it came from. The pane shows up to eight recent runs, newest first.
@@ -96,9 +99,9 @@ returned. Name several ids to get a pane each.
 
 `--web` opens camy.ai instead of rendering the job: it prints the link to
 Settings → Activity, where your jobs are listed (there's no page for a
-single job), and opens it in your browser. It takes one id. The link prints
-on stdout even under `--json`, so don't combine `--web` with `--json` in a
-script.
+single job), and opens it in your browser. It takes one id. Under `--json`
+it prints `{"url": "https://…"}` instead of the job, and still opens the
+browser.
 
 With `--web` the id is still checked against your job list, so a ref
 under 4 characters or one matching several jobs fails in the terminal. An
@@ -114,18 +117,32 @@ list; one matching more than one job is a usage error.
 
 ```bash
 camy jobs cancel jb_3f2a
+camy jobs resume jb_3f2a
 camy jobs run-now jb_3f2a
 ```
 
 `cancel` stops the job and its schedule, and asks for confirmation first
 (see [Destructive confirmations](#destructive-confirmations)). It takes
-several ids and asks once for all of them. `run-now`
-pulls the job's next fire forward to now, but isn't synchronous: it fires
-on the dispatcher's next tick, about 30 seconds out.
+several ids and asks once for all of them. A job that had already finished
+stays as it was, and the command says so and still exits 0:
 
-See [camy jobs](reference/camy_jobs.md), [camy jobs search](reference/camy_jobs_search.md),
+```text
+○ jb_3f2a had already completed, so nothing was cancelled
+```
+
+`resume` starts a paused or stopped job again and prints `✓ resumed jb_3f2a`.
+It takes one id and asks nothing. A job made for an older version of Camy
+can't be resumed: `camy jobs show` says so and offers only `cancel`.
+
+`run-now` is for a job that is still going; use `resume` for one that is
+paused or stopped. It pulls the job's next fire forward to now, but isn't
+instant: it starts within a minute or so.
+
+See [camy jobs](reference/camy_jobs.md),
+[camy jobs search](reference/camy_jobs_search.md),
 [camy jobs show](reference/camy_jobs_show.md),
-[camy jobs cancel](reference/camy_jobs_cancel.md), and
+[camy jobs cancel](reference/camy_jobs_cancel.md),
+[camy jobs resume](reference/camy_jobs_resume.md), and
 [camy jobs run-now](reference/camy_jobs_run-now.md) for the full flag list.
 
 ## Schedules
@@ -134,15 +151,15 @@ See [camy jobs](reference/camy_jobs.md), [camy jobs search](reference/camy_jobs_
 camy schedule
 ```
 
-Lists everything that fires on a timer: the scheduled tasks you made
-with `schedule create` (an agent can make one for you in a chat, too), the
-reminders and timers an agent set for you during a chat, and any other
-schedules on your account. These live in separate places behind the
-scenes, and `camy schedule` merges them into one list, soonest next fire
-first. Each row has a mark (`●` when it fires, `○` when it's paused), a
-short id such as `sc_3f2a`, what it fires, when (`daily`, `hourly`,
-`weekly`, `once`, the kind of reminder or timer, or a cron), and its next
-fire.
+Lists everything that fires on a timer: the scheduled tasks you made with
+`schedule create` (an agent can make one for you in a chat, too), your own
+routines that run on a schedule, the reminders and timers an agent set for
+you during a chat, and any other schedules on your account. The timer that
+keeps a job going is listed as `next run of job jb_3f2a`. `camy schedule`
+shows them in one list, soonest next fire first. Each row has a mark (`●`
+when it fires, `○` when it's paused), a short id such as `sc_3f2a`, what it
+fires, when (`daily`, `hourly`, `weekly`, `once`, the kind of reminder or
+timer, or a cron), and its next fire.
 
 A recurring schedule shows its next fire, not the first one it ever had.
 A paused schedule stays in the list, under the same id, with `—` for next
@@ -208,7 +225,7 @@ still keeps the time you typed for every day or week after.
 | Flag | Effect |
 | --- | --- |
 | `--run string` | required; the instruction that fires, up to 4,000 characters |
-| `--tz string` | an IANA timezone name (`America/Chicago`, `Europe/London`); without it, your account's timezone, fetched live, falling back to this machine's local zone if that lookup fails; if neither can be named, a usage error asks for `--tz` |
+| `--tz string` | an IANA timezone name (`America/Chicago`, `Europe/London`); without it, your account's timezone, fetched live. This machine's local zone is used instead when that lookup fails, and whenever your account's timezone reads UTC: an account that never set one reads UTC too, and camy can't tell the two apart. Pass `--tz UTC` if UTC is what you want. If no zone can be named, a usage error asks for `--tz` |
 | `--channels string` | where each run's report goes, comma-separated, from `thread`, `inbox`, `email`, `push`, and `user_email` (default `thread,email`); any other name is a usage error before anything is created |
 | `--dry-run` | print what would be created instead of creating anything |
 
@@ -269,15 +286,22 @@ camy schedule delete sc_9f8e
 ```
 
 `ID` is the short id the list prints (`sc_9f8e`), a prefix of at least 4
-characters, or a full id, resolved against every kind of schedule
-together. An id that matches no schedule fails with
-`no schedule matches sc_9f8x` and the hint `camy schedule lists them`
-(exit 2), and nothing is paused, resumed, or deleted. If one of the lists
-behind `camy schedule` couldn't be read, camy can't rule the id out and
-passes it on without the `sc_` prefix.
-`pause` works on everything except the reminders and timers an
-agent set; those can only be deleted, and trying gives a usage error
-pointing at `delete` instead.
+characters, or a full id, resolved against every kind of schedule together.
+A short id that matches no schedule fails with `no schedule matches sc_9f8x` and
+the hint `camy schedule lists them` (exit 2), and nothing is paused,
+resumed, or deleted. When camy can't read all your schedules, it can't be
+sure, and sends an id it doesn't find to camy.ai as you typed it.
+`pause` works on everything except the reminders and timers an agent set and
+a job's own timer. A reminder or timer can only be deleted, and trying gives
+a usage error pointing at `delete` instead.
+
+A job's own timer belongs to its job, so `pause`, `resume`, and `delete` all
+refuse it (exit 2) and name the commands that act on the job:
+
+```text
+camy: sc_9f8e is the next run of job jb_3f2a, and only the job can change it
+      camy jobs show jb_3f2a opens it. camy jobs cancel jb_3f2a stops it for good
+```
 
 `resume` undoes `pause`, and the schedule fires again:
 
@@ -300,9 +324,12 @@ waiting won't help. Remove one you no longer need with
 `camy schedule delete` first. `schedule create` and resuming a scheduled
 task aren't limited this way today.
 
-`delete` works on every kind: it cancels an agent's reminder or timer, or
-deletes anything else, whichever the id resolves to. It takes several ids
-and asks for confirmation once, before acting.
+`delete` cancels an agent's reminder or timer, or deletes a scheduled task or
+another schedule, whichever the id resolves to. It takes several ids
+and asks for confirmation once, before acting. Besides a job's timer, it
+refuses a routine of yours (exit 2), because that would delete the whole
+routine and not only its schedule: `camy schedule pause` stops it, and you
+delete it in the Camy app or at camy.ai.
 
 ### Changing and firing a scheduled task
 
@@ -311,10 +338,10 @@ camy schedule update sc_1a2b --cron "0 8 * * *" --tz America/Chicago --channels 
 camy schedule run-now sc_1a2b
 ```
 
-`update` and `run-now` act on scheduled tasks only, the kind
-`schedule create` makes. They take the short id the list prints; a short
-id that belongs to a reminder, a timer, or another kind of schedule is a
-usage error.
+`update` and `run-now` act on scheduled tasks, the kind `schedule create`
+makes, and on your routines that run on a schedule. They take the short id
+the list prints; a short id that belongs to a reminder, a timer, or another
+kind of schedule is a usage error.
 
 `update` changes the task's cron (five fields), timezone, or delivery
 channels in place, and needs at least one of `--cron`, `--tz`, or
@@ -322,8 +349,7 @@ channels in place, and needs at least one of `--cron`, `--tz`, or
 one, it says it's overdue and fires on the scheduler's next pass instead,
 and when there's no next fire to report, it prints none.
 
-`run-now` fires it outside its schedule, on the next tick, about 30
-seconds later.
+`run-now` fires it outside its schedule, within a minute or so.
 
 See [camy schedule](reference/camy_schedule.md),
 [camy schedule create](reference/camy_schedule_create.md),
@@ -352,14 +378,19 @@ camy runs --status failed
 ```
 
 Lists your runs newest first, under a count of how many it shows and how
-many need you: each run's mark, what ran, its state, and how long ago.
-When there are more than the page holds, a line under the list names the
-flag for the next page, as in
-`more runs than this page shows — --offset 25 for the next page`. With none
-it says `no runs yet`. It takes `--status`, `--source`, `-L` and `--offset`
-with the same values and limits as `camy runs search` below. `--json`
-prints camy.ai's answer as it came, an object whose `items` holds the runs
-and whose `has_more` says whether another page follows.
+many need you: each run's mark, what ran, its state, and how long ago. A run
+that found nothing to do reads `nothing to report`, and one that passed its
+work on reads `handed off`; `--status` takes those as `skipped_empty` and
+`dispatched`. When there are more than the page holds, the count says which
+ones these are, such as `runs 26 to 50`, and a line under the list is the
+whole command for the next page, as in
+`next page  camy runs --status failed --offset 25`. With none it says
+`no runs yet`, or what narrowed the list, as in
+`no runs match --status failed`; past the last page it says `no more runs`.
+It takes `--status`, `--source`, `-L` and `--offset` with the same values
+and limits as `camy runs search` below. `--json` prints an array of the
+runs; add `--raw` for camy.ai's own object, whose `items` holds the runs and
+whose `has_more` says whether another page follows.
 
 ```bash
 camy runs search "timeout"
@@ -370,14 +401,14 @@ camy runs search "timeout" --offset 25
 Prints up to two lists. First the runs that matched: what ran, its state,
 and how long ago. Then "What your agents said": each matching piece of an
 agent's output, with its title, state, and age, and an excerpt with the
-matching words in bold. A line under the runs says when more matched than
-it shows, and names the flag for the next page, as in
-`--offset 25 for the next page`. A line under "What your agents said"
-appears whenever that list came back full, so more may have matched. Runs
-are listed without ids, since no command takes one. Past the last run, a
-page shows no runs and repeats "What your agents said" unchanged. The line
-`no more runs matched "timeout" past offset 25` appears only when nothing
-your agents said matched either.
+matching words in bold. A line under the runs says when more matched than it
+shows, with the whole command for the next page, as in
+`next page  camy runs search timeout --offset 25`. A line under "What your
+agents said" appears whenever that list came back full, so more may have
+matched. Runs are listed without ids, since no command takes one. Past the
+last run, a page shows no runs and repeats "What your agents said"
+unchanged. The line `no more runs matched "timeout" past offset 25` appears
+only when nothing your agents said matched either.
 
 `QUERY...` is one or more words, joined with spaces, up to 200 characters.
 
@@ -414,22 +445,24 @@ camy tasks
 Lists tasks under a count of how many are open: a mark, a short id such
 as `tk_2b28`, the title, and the due date when one is set. An open task
 shows an open circle and a done task a check. An open task whose due date
-has passed reads `overdue` and is marked `!`; a done task never does.
+has passed reads `overdue` and is marked `!`; a done task never does. A task
+due on a day, with no time, reads `today` all through that day and is overdue
+once the day is over.
 
 ```bash
 camy tasks add "renew passport" --due 2026-11-01 --priority high
 camy tasks add "call the accountant about Q3"
 ```
 
-`TITLE...` is one or more words, joined with spaces. `--due` takes an ISO
-8601 date, or a date and time. A date alone (`2026-11-01`) means midnight
-at the start of that day in this computer's time zone, and a time with no
-offset (`2026-11-01T17:00`, or with a space in place of the `T`) is read
-as this computer's local time, so the task is due when you meant. A value
-with its own offset (`2026-11-01T17:00:00-06:00`, or one ending in `Z`) is
-sent as typed, and so is anything camy can't read, with no local format
-checking. `--priority` must be exactly `low`, `medium`, or `high` —
-anything else is a usage error before any network call.
+`TITLE...` is one or more words, joined with spaces; an empty one is a usage
+error. `--due` takes an ISO 8601 date, or a date and time. A date alone
+(`2026-11-01`) means midnight at the start of that day in this computer's
+time zone, and a time with no offset (`2026-11-01T17:00`, or with a space in
+place of the `T`) is read as this computer's local time, so the task is due
+when you meant. A value with its own offset (`2026-11-01T17:00:00-06:00`, or
+one ending in `Z`) is sent as typed, and so is anything camy can't read,
+with no local format checking. `--priority` must be exactly `low`, `medium`,
+or `high` — anything else is a usage error before any network call.
 
 Before 1.0.6, a `--due` with no offset was saved as UTC, so the task came
 due at the wrong time anywhere outside UTC: early west of UTC, late east
@@ -517,21 +550,21 @@ the next step under the list names the first of them as
 `outlook` or `microsoft_calendar`, whichever sign-in broke, since mail and
 calendar are separate Microsoft sign-ins. For a Google account it's
 `google`, which means `gmail`, even when it's Google Calendar that broke,
-so it isn't sure to fix the calendar. If your organization has disabled a
-provider, that's called out in a trailing line.
+so it isn't sure to fix the calendar. A provider that is switched off is left
+out of the rows and named in a trailing line, as in
+`can't be connected right now: slack, zoom`.
 
 ```bash
 camy integrations health
 camy integrations health gmail
 ```
 
-A shallow check across every provider, or just one. Each row shows a
-status (healthy, unknown, not connected, or a warning), and whatever detail
-is available: a last error, when a token expires, or when the last sync
-happened. A provider you never connected reads `not connected`, not as a
-warning. A tool server you added that is turned on is listed under its
-own name, or `app` and a short id when it has none. A paused one isn't
-listed.
+A shallow check across every provider, or just one. Each row shows a status
+(healthy, unknown, not connected, or a warning), and whatever detail is
+available: a last error, or when the last sync happened. A provider you
+never connected reads `not connected`, not as a warning. A tool server you
+added that is turned on is listed under its own name, or `app` and a short
+id when it has none. A paused one isn't listed.
 
 `google` and `microsoft`, the names `camy integrations` lists those
 accounts under, are read as `gmail` and `outlook`. Any other `PROVIDER` is
@@ -696,15 +729,15 @@ flag list.
 before acting:
 
 ```text
-cancel job jb_3f2a? [y/N]
+cancel job "Watch the newsletter numbers"? [y/N]
 ```
 
-Given several ids, they ask once for the whole set (`cancel 3 jobs? [y/N]`).
-Anything other than `y`/`yes` cancels the operation. Keys typed before the
-prompt appears are thrown away, so only an answer typed once you can see
-the question counts. The prompt reads
-`/dev/tty` directly, not stdin, so it never conflicts with a command that
-also takes piped input elsewhere (`camy capture -`, for instance, stays
+The question names the thing, and shows its short id when its name can't be
+read. Given several ids, they ask once for the whole set
+(`cancel 3 jobs, "A", "B" and "C"? [y/N]`). Anything other than `y`/`yes`
+does nothing: camy says `nothing done`, and the exit code is 8. The prompt
+reads `/dev/tty` directly, not stdin, so it never conflicts with a command
+that also takes piped input elsewhere (`camy capture -`, for instance, stays
 purely a stdin reader).
 
 Running headless — `--no-input`, or no controlling terminal at all — skips
@@ -717,7 +750,8 @@ camy tasks rm tk_2b28 --force
 ```
 
 When some of several ids fail, the rest still go through: camy lists the
-ones that didn't work and exits with the worst code among them.
+ones that didn't work, with each reason once, and exits with the worst code
+among them. When all of them fail it says so, as in `none of the 3 worked`.
 
 This is camy's lighter confirmation tier. A few irreversible commands
 ([`camy auth logout`](reference/camy_auth_logout.md) `--revoke`,
@@ -729,34 +763,37 @@ This is camy's lighter confirmation tier. A few irreversible commands
 
 Every command in this document supports `--json`. Shapes vary by command:
 
-- `camy jobs`, `camy tasks`, `camy webhooks`, `camy webhooks deliveries`,
-  `camy webhooks dead-letters`, `camy integrations` — a JSON array of rows:
-  the CLI unwraps the server's list envelope, but each row is passed
-  through field for field. An empty list is `[]`. Add `--raw` for the
-  server's own envelope instead (except on an `--all` sweep, which stays an
-  array).
+- `camy jobs`, `camy runs`, `camy tasks`, `camy webhooks`,
+  `camy webhooks deliveries`, `camy webhooks dead-letters`,
+  `camy integrations` — a JSON array of rows: the CLI unwraps the server's
+  list envelope and keeps each row, less the
+  [fields camy leaves out](scripting.md#fields-camy-leaves-out). An empty
+  list is `[]`. Add `--raw` for the server's own envelope instead (except on
+  an `--all` sweep, which stays an array). For `camy runs` that is where
+  `has_more` says whether another page follows.
 - `camy jobs --all` / `camy webhooks deliveries --all` on a mid-sweep
   failure — `{"partial": true, "results": [...], "rows": N, "error": "..."}`,
   still a non-zero exit.
-- `camy runs` — the server's whole answer as one object, with the runs in
-  `items` and `has_more` saying whether another page follows.
 - `camy jobs search`, `camy runs search` — the server's whole answer as one
   object, not an array, so it carries whether more matched: `truncated`
   for jobs; `has_more`, the `output_matches` list, and
   `output_matches_truncated` for runs. `truncated` and
   `output_matches_truncated` mean the page was full and there may be more;
   `has_more` is exact.
-- `camy jobs show ID` — the full job object as the server returns it.
+- `camy jobs show ID` — the job object as the server returns it, less the
+  [fields camy leaves out](scripting.md#fields-camy-leaves-out). With
+  `--web`, `{"url": "https://…"}`.
 - `camy webhooks trigger ID` — the test-delivery result the endpoint
   returned, not the endpoint row. It prints even when the event wasn't
   delivered, and the command then exits 1.
 - `camy schedule` — one array of every kind of schedule, in the order
   they're read rather than by next fire: other schedules first, then an
-  agent's reminders and timers, both as the server sends them, then
-  scheduled tasks, each trimmed to `id`, `type` (`"scheduled_task"`),
-  `name`, `label`, `status`, `recurrence_rule`, `next_fire_at` (`null`
-  when it won't fire or can't be worked out), `cron`, `timezone`,
-  `channels`, and `created_at`. The kinds have different shapes.
+  agent's reminders and timers, both as the server sends them less the
+  [fields camy leaves out](scripting.md#fields-camy-leaves-out), then
+  scheduled tasks and routines, each trimmed to `id`, `type`
+  (`"scheduled_task"`), `name`, `label`, `status`, `recurrence_rule`,
+  `next_fire_at` (`null` when it won't fire or can't be worked out), `cron`,
+  `timezone`, `channels`, and `created_at`. The kinds have different shapes.
 - `camy schedule create --dry-run --json` — the request body that would
   have been sent, never sent: the task's name, the prompt around your
   instruction, and its schedule. For example:
@@ -783,6 +820,16 @@ Every command in this document supports `--json`. Shapes vary by command:
   {"ok": true, "job_id": "a1b2c3d4...", "cancelled": true}
   ```
 
+  For a job that had already finished, `camy jobs cancel` says so, and still
+  exits 0:
+
+  ```json
+  {"ok": true, "job_id": "a1b2c3d4...", "cancelled": false, "status": "completed"}
+  ```
+
+- `camy jobs resume` — the same, with the job's `status` now and what it had
+  stopped for in `resumed_from`, both as camy.ai answers them:
+  `{"ok": true, "job_id": "...", "status": "...", "resumed_from": "..."}`.
 - `camy jobs run-now`, `camy schedule run-now` — a confirmation object
   with an extra field noting when it fires:
 
@@ -799,21 +846,24 @@ Every command in this document supports `--json`. Shapes vary by command:
 - `camy schedule update` — the updated schedule as the server returns it.
 - `camy webhooks replay` —
   `{"ok": true, "endpoint_id": "...", "replayed": "<dead letter id>"}`.
-- `camy integrations health` — the raw server response object.
+- `camy integrations health` — the server's response object, less the
+  [fields camy leaves out](scripting.md#fields-camy-leaves-out).
 - `camy integrations connect` — the sign-in link as camy.ai returned it,
   with the provider's name and how long the link can be opened; nothing
   opens and nothing waits.
 
-Apart from the scheduled tasks `camy schedule` trims, none of these shapes
-are scrubbed the way
+Apart from the scheduled tasks `camy schedule` trims, and the
+[fields camy leaves out](scripting.md#fields-camy-leaves-out) of jobs, runs,
+schedules, and integrations, what the server sends is what you get. None of
+these rows are narrowed the way
 [`camy approvals --json`](reference/camy_approvals.md) is (see
-[Approvals](approvals.md)) — what the server sends is what you get, field
-for field.
+[Approvals](approvals.md)).
 
 ## See also
 
 - [Exit codes](exit-codes.md) — auth (3), usage (2) from a bad `WHEN` or a
-  refused confirmation, and the rest of the frozen table
+  confirmation with nobody to ask, denied (8) from a no, and the rest of the
+  frozen table
 - [Scripting with camy](scripting.md) — `--json`, `--jq`, `--template`,
   `--no-input`, and using camy from cron
 - [Approvals](approvals.md) — how a pause for a human works, for anything an

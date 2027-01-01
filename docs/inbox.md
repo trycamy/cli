@@ -18,12 +18,12 @@ camy feed                # cards waiting for a word
 camy inbox
 ```
 
-Lists mail across your connected accounts, one line per message: a mark
-for the triage verdict, a short id, the sender, the subject, and how long
-ago it arrived. For mail you sent, the sender column names who it went to
-instead (`to jordan@acme.com`). With nothing to show it prints
-`inbox zero — nothing here` and exits 0; a filtered view with nothing in
-it says `nothing here — this view is filtered` instead.
+Lists mail across your connected accounts, one line per message: a mark for
+the triage verdict, a short id, the sender, the subject, and how long ago it
+arrived. Unread mail is bold. For mail you sent, the sender column names who
+it went to instead (`to jordan@acme.example`). With nothing to show it prints
+`inbox zero — nothing here` and exits 0; a filtered view with nothing in it
+says `nothing here — this view is filtered` instead.
 
 When camy.ai marks a row as needing you or not, that mark decides the
 verdict. A row without one is read locally from whether the message is
@@ -47,8 +47,14 @@ rows you're seeing out of how many the view holds, and how to get the
 rest:
 
 ```text
-showing 60 of 3,342 · --all walks everything · next page: --cursor '…'
+showing 60 of 3,342 · --all walks everything · next page: camy inbox --more
 ```
+
+`camy inbox --more` shows the page after the last one you were shown, in the
+same view: after `camy inbox --needs-you`, it goes on through what needs you.
+Run it again for the page after that. When there is none, it says
+`there is no next page to show` (exit 2). It can't be combined with
+`--cursor`, `--all`, `--tab`, `--unread`, or `--needs-you`.
 
 The total counts the same view you asked for: the whole inbox, your unread
 mail with `--unread`, what needs you with `--needs-you`, or the tab's own
@@ -63,7 +69,8 @@ footer. That line is part of stdout too.
 | `--unread` | unread only |
 | `--needs-you` | only what's waiting on you |
 | `--tab string` | one of `needs-you`, `unread`, `people`, `newsletters`, `receipts`, `calendar`, `all` |
-| `--cursor string` | resume from a `next_cursor` |
+| `--more` | the next page of the list you just saw |
+| `--cursor string` | resume from a `next_cursor`, which `--json --raw` prints |
 | `-L, --limit int` | page size, 1 to 200 (default: the server's 60) |
 | `--all` | auto-paginate to the end, following `next_cursor` |
 
@@ -86,14 +93,21 @@ camy inbox show em_7f31
 camy inbox show em_7f31 em_2a0c
 ```
 
-Prints one message in full: the short id and subject, with `unread` or
-`read` at the right (or the list's triage verdict, when camy.ai sends the
-message's classification); then the sender, every recipient on `to`, `cc`,
-and `bcc` lines, the date received, and an attachment count if there are
-any; then the commands you can run on it (`reply`, `archive`,
-`mark-read`); then the AI summary and why-it-matters line when triage is
-available, and the body last. On a narrow terminal a long subject wraps under itself and that
+Prints one message in full: the short id and subject, with the list's triage
+verdict at the right, or plain `unread` or `read` when camy.ai didn't send
+enough to give one; then the sender, every recipient on `to`, `cc`, and
+`bcc` lines, the date received, and an attachment count if there are any;
+then the commands you can run on it (`reply`, `archive`, `mark-read`); then
+the AI summary and why-it-matters line when triage is available, and the
+body last. On a narrow terminal a long subject wraps under itself and that
 word takes its own line, so the header never runs past the edge.
+
+The body keeps the email's own layout, with its paragraphs and lists. Each
+link is numbered where it stands in the text and listed under `LINKS` at the
+end with the site it really goes to, whatever the email calls it, or with its
+whole address where your terminal can't open links. The first 12 are listed.
+Nothing in the email is fetched or run.
+
 Attachments open on the web, not from the CLI. Name several ids to get one
 message after another.
 
@@ -133,6 +147,14 @@ fails doesn't stop the rest. Each success prints its own line
 (`✓ archived — em_7f31`). If any failed, the command ends with a summary
 such as `1 of 3 didn't work`, naming each id that failed and why, and
 exits non-zero; what went through stays done, and nothing is rolled back.
+When none of them worked it says so, as in `none of the 3 worked`.
+
+A change can reach Camy and not your mailbox. Then the line reads
+`✓ archived in Camy only — em_7f31`, followed by
+`no mailbox was changed. If Gmail or Outlook holds this email, it is still there as before`.
+The exit is still 0. Under `--json`, `provider_synced` says which it was:
+`true` when your mail provider took the change, `false` when it changed in
+Camy only. It is left out when camy.ai doesn't say.
 
 The server can accept a request and still change nothing, for instance
 for an id that isn't one of your emails. That counts as a failure, never a
@@ -158,11 +180,12 @@ camy inbox trash em_7f31 em_2a0c
 ```
 
 Moves each message to the trash and prints a line for each one that went
-(`✓ trashed — em_7f31`). The ✓ line means the message moved to the trash
-in Camy. camy.ai also tries to make the same change at your mail provider,
-but camy doesn't report whether that part worked. Trashing a message also
-marks it read. It follows the batch rules above and asks for no
-confirmation: `camy inbox restore` brings trashed mail back.
+(`✓ trashed — em_7f31`). The ✓ line means the message moved to the trash in
+Camy. camy.ai also tries to make the same change at your mail provider, and
+the line reads `✓ trashed in Camy only` when it says that no mailbox was
+changed. Trashing a message also marks it read. It follows the batch rules
+above and asks for no confirmation: `camy inbox restore` brings trashed mail
+back.
 
 See [camy inbox trash](reference/camy_inbox_trash.md).
 
@@ -172,12 +195,12 @@ See [camy inbox trash](reference/camy_inbox_trash.md).
 camy inbox unread em_7f31 em_2a0c
 ```
 
-The opposite of `mark-read`: marks each message unread and prints a line
-for each (`✓ unread — em_7f31`). The ✓ line means the message was marked
-unread in Camy. camy.ai also tries to make the same change at your mail
-provider, but camy doesn't report whether that part worked.
-`camy inbox mark-unread` is the same command. It follows the batch rules
-above.
+The opposite of `mark-read`: marks each message unread and prints a line for
+each (`✓ unread — em_7f31`). The ✓ line means the message was marked unread
+in Camy. camy.ai also tries to make the same change at your mail provider,
+and the line reads `✓ unread in Camy only` when it says that no mailbox was
+changed. `camy inbox mark-unread` is the same command. It follows the batch
+rules above.
 
 See [camy inbox unread](reference/camy_inbox_unread.md).
 
@@ -204,81 +227,79 @@ camy inbox reply em_7f31
 ```
 
 With no `--body`, this drafts a reply grounded in the message and prints
-it — nothing is sent. Add `--send` to queue it. With `--send` but neither
-`--body` nor `--edit`, camy prints the draft and asks
-`send this reply? [y/N]` before queuing it; `--force` skips the question.
-Without a terminal and without `--force`, it exits 2 with
-`send this reply needs confirmation`, and nothing is queued. Under
-`--json` the draft goes to stderr, so stdout stays one JSON value:
+it — nothing is sent. Add `--send` to put it up for your tap in Camy:
 
 ```bash
 camy inbox reply em_7f31 --edit --send
-camy inbox reply em_7f31 --body "sounds good" --send --at 2h
+camy inbox reply em_7f31 --body "sounds good" --send
 ```
+
+When an email needs your tap, camy.ai holds it on a card, and it goes out when
+you press Send in the Camy app or at camy.ai. camy prints camy.ai's own
+sentence, says where to press Send, and exits 4. Otherwise it reports `queued`
+or `sent`. The hint for an email on a card reads:
+
+```text
+press Send in the Camy app or at camy.ai. camy feed show fd_3f2a shows what will go out
+```
+
+With `--send` but neither `--body` nor `--edit`, camy prints the draft and
+asks `send this reply? [y/N]` first; `--force` skips the question. Anything
+but `y` or `yes` does nothing and exits 8. Without a terminal and without
+`--force`, it exits 2 with `send this reply needs confirmation`. Under
+`--json` the draft goes to stderr, so stdout stays one JSON value.
 
 | Flag | Effect |
 |---|---|
 | `--body string` | skip the AI draft and use your text instead |
 | `--edit` | open the draft (or your `--body` text) in `$EDITOR` first |
-| `--send` | queue the reply into a short undo window |
-| `--at string` | schedule further out: a duration or RFC3339 timestamp |
+| `--send` | put the reply up for your tap in Camy |
+| `--at string` | when to send it, with `--send`; only the Camy app or camy.ai can do this |
 | `--no-wait` | accepted; the send path is identical either way |
 
 - `--edit` needs a real terminal; in a headless session use `--body`
   instead. While the editor is open, Ctrl-C goes to the editor, not to
   camy: camy waits for the editor to close, as git does.
-- With `--send`, an empty reply, such as an editor you emptied or a
-  `--body` of only spaces, is refused with
-  `--body TEXT or --edit is required` (exit 2), and nothing is queued or
-  scheduled.
-- The undo window is 30 seconds by default. The queued line prints the
-  clock time it closes, with the date when that isn't today
-  (`✓ queued — sending at 10:04:30 · changed your mind? camy inbox undo …`),
-  and `camy inbox outbox` shows it too.
-- `--at` replaces that default window and requires `--send` — passing
-  `--at` alone is a usage error. It also refuses anything that isn't
-  strictly in the future.
-- Before a scheduled reply says `✓ queued for …`, camy checks the outbox,
-  but only when it can trust the answer: the send is due more than 30
-  seconds out, camy.ai answered with an outbox id, and the outbox can be
-  read and lists at least one queued send (and fewer than 200). If that id
-  isn't among them, the command fails instead:
-  `not queued — camy.ai answered with ob_31f2, which isn't waiting in the outbox`
-  (exit 1), with a hint to check `camy inbox outbox` before scheduling
-  again. Under `--json` the server's response still prints first. With
-  nothing else in the outbox, as after undoing your only queued reply,
-  camy can't tell and still prints `✓ queued for …`, so check
-  `camy inbox outbox` yourself.
-- If a reply sent without `--at` fails in a way that may still have
-  reached camy.ai, such as a server error or a dropped connection, the
-  hint says
-  `check camy inbox outbox before retrying — it may already be queued`,
-  so a retry doesn't queue it twice.
+- With `--send`, an empty reply, such as an editor you emptied or a `--body`
+  of only spaces, is refused with `--body TEXT or --edit is required` (exit
+  2), and nothing is put up for your tap.
+- A reply can't be scheduled from the terminal. `--send --at` is refused
+  before anything is drafted, so it costs no credits:
+  `This send can only be made from your signed-in Camy app or browser, not with an API key`
+  (exit 3). `--at` without `--send`, or with a time that isn't in the
+  future, is a usage error.
+- If a reply fails in a way that may still have reached camy.ai, such as a
+  server error or a dropped connection, the hint says
+  `check camy inbox outbox before retrying — it may already be queued`, so a
+  retry doesn't send it twice.
 - Under `--json` with no `--send`, the draft path emits
-  `{"draft": "…", "sent": false}`; with `--send` you get the server's
-  outbox response instead.
+  `{"draft": "…", "sent": false}`. A reply held for your tap prints nothing
+  on stdout: the error object on stderr has `"code":"checkpoint_pending"`,
+  `"exit":4`, the hint above, and no `checkpoint_id`.
 
 ```bash
 camy inbox undo ob_31f2
 camy inbox undo ob_31f2 ob_9c4d
 ```
 
-Pulls one or more queued replies back before they leave, inside the undo
-window. It takes the `ob_` short id `camy inbox outbox` prints, a prefix of
-at least 4 characters, or the full id, and resolves it against what is
-still queued: an id that matches nothing queued is refused
-(`nothing queued matches ob_31f2`, exit 2). That includes an `ob_` short
-id for a reply that already left or was already cancelled. It reports
-`✓ cancelled — ob_31f2 never left` only when the send was actually pulled
-back. `not cancelled` (exit 1) happens only for a full outbox id, or when
-the send goes out between the lookup and the cancel.
+Pulls one or more queued replies back before they leave, such as one you
+sent from the Camy app, inside its undo window. A reply that still waits for
+your tap isn't queued yet: leave it on its card, or turn it down there. It
+takes the `ob_` short id `camy inbox outbox` prints, a prefix of at least 4
+characters, or the full id, and resolves it against what is still queued: an
+id that matches nothing queued is refused (`nothing queued matches ob_31f2`,
+exit 2). That includes an `ob_` short id for a reply that already left or
+was already cancelled. It reports `✓ cancelled — ob_31f2 never left` only
+when the send was actually pulled back. `not cancelled` (exit 1) happens
+only for a full outbox id, or when the send goes out between the lookup and
+the cancel.
 
 ```bash
 camy inbox outbox
 ```
 
-Lists everything still inside its undo window: an id, its kind, and when
-it sends.
+Lists everything queued to go out, such as a reply you sent from the Camy app
+and can still undo: an id, its kind, and when it sends.
 
 See [camy inbox reply](reference/camy_inbox_reply.md),
 [camy inbox undo](reference/camy_inbox_undo.md), and
@@ -287,21 +308,26 @@ See [camy inbox reply](reference/camy_inbox_reply.md),
 ### Sending new mail
 
 ```bash
-camy inbox send jordan@acme.com --subject "Redlines" --body "see attached"
-camy inbox send a@x.com,b@y.com --subject Update --edit
-camy inbox send a@x.com --subject "Standup" --body "…" --at 2h
+camy inbox send jordan@acme.example --subject "Redlines" --body "see attached"
+camy inbox send a@team.example,b@team.example --subject Update --edit
+camy inbox send a@team.example --subject "Standup" --body "…" --at "mon 9:00"
 ```
 
 `TO...` takes one or more recipients — each may itself be a comma-separated
 list.
 
-Without `--at`, this is synchronous, unlike `reply --send`: **there is no
-outbox and no undo window**. Once it sends, it's sent.
+When the email needs your tap, as a reply can, camy.ai holds it on a card
+until you press Send, and the command exits 4 with the hint
+`press Send in the Camy app or at camy.ai. camy feed show fd_… shows what will go out`.
+Exit 4 here means the email is waiting for you, not that it failed, so a
+script shouldn't send it again. Under `--json` the error object on stderr
+carries the same hint and no `checkpoint_id`.
 
-With `--at` the send is deferred, but `camy inbox send` still hands back no
-outbox handle of its own. `camy inbox undo` takes the outbox ids
-`reply --send` returns, so check `camy inbox outbox` for a handle before
-counting on being able to stop a scheduled send.
+Sending needs the `mail:write` permission, which the key from a plain
+`camy auth login` doesn't have. At a terminal camy asks for it once, in your
+browser, and then carries on; if you turn it down, nothing is sent and the
+command exits 8. In a script it exits 3 and names the permission. See
+[Authentication](authentication.md).
 
 | Flag | Effect |
 |---|---|
@@ -310,12 +336,14 @@ counting on being able to stop a scheduled send.
 | `--edit` | open the body in `$EDITOR` first (Ctrl-C there goes to the editor) |
 | `--cc string`, `--bcc string` | comma-separated addresses |
 | `--provider string` | `gmail` or `outlook`; defaults to your first connected account; any other word is a usage error (exit 2) before anything is sent |
-| `--at string` | schedule instead of sending now: a duration or RFC3339 timestamp |
+| `--at string` | schedule it: [a time in words](#times-for---until-and---at), a duration, or an RFC3339 timestamp |
 
-Every send asks for confirmation first — `send to <recipients> now`, or
-the scheduled equivalent with `--at`. In a script, pass `--force` once you
-trust the addresses; without a terminal and without `--force`, the command
-exits 2 rather than sending. This confirmation applies even under `--json`.
+Every send asks for confirmation first — `send to <recipients>? [y/N]`, or
+the scheduled equivalent with `--at`. Anything but `y` or `yes` does nothing
+and exits 8. In a script, pass `--force` once you trust the addresses;
+without a terminal and without `--force`, the command exits 2 rather than
+sending. `--force` skips this question only, never the tap in Camy. This
+confirmation applies even under `--json`.
 
 The recipient count (`to` + `cc` + `bcc` combined) is capped at 50; going
 over it is a usage error before any request is sent. An empty body after
@@ -323,8 +351,8 @@ over it is a usage error before any request is sent. An empty body after
 
 If the send returns success at the HTTP level but the mail provider itself
 rejected it, `camy inbox send` still exits non-zero — under `--json` the
-response body is printed first so you can see why, then the command exits
-1. A bounced send is never reported as sent, to a script or otherwise.
+response body is printed first so you can see why, and the exit code is 1. A
+bounced send is never reported as sent, to a script or otherwise.
 
 A send can also fail in a way that leaves it unclear whether the mail
 left: camy.ai answers with a server error, or no answer comes back in time.
@@ -341,13 +369,14 @@ See [camy inbox send](reference/camy_inbox_send.md).
 
 ```bash
 camy inbox snooze em_7f31 --until 3h
+camy inbox snooze em_7f31 --until tomorrow
+camy inbox snooze em_7f31 --until "mon 9:00"
 camy inbox snooze em_7f31 --until 2026-09-03T09:00:00-07:00
 camy inbox unsnooze em_7f31
 ```
 
-`--until` is required on `snooze` and takes a duration or an RFC3339
-timestamp — like every other `--at`/`--until` in this area, it refuses a
-value that isn't strictly in the future. A snoozed message resurfaces to
+`--until` is required on `snooze` and takes any of the
+[times below](#times-for---until-and---at). A snoozed message resurfaces to
 the inbox automatically once the time passes; `unsnooze` brings it back
 immediately instead and says `✓ back in the inbox — em_7f31`.
 
@@ -361,6 +390,25 @@ that it isn't snoozed: then it fails with
 
 See [camy inbox snooze](reference/camy_inbox_snooze.md) and
 [camy inbox unsnooze](reference/camy_inbox_unsnooze.md).
+
+### Times for `--until` and `--at`
+
+`snooze --until` and `send --at` read a time the way you would say it, on
+this computer's clock:
+
+| You write | Means |
+|---|---|
+| `30m`, `3h` | that long from now |
+| `"today 14:00"`, `tomorrow`, `"tomorrow 14:00"` | that day |
+| `2d`, `1w` | that many days or weeks from today |
+| `mon`, `"mon 9:00"`, `monday` | the next one, never today |
+| `"jan 5"`, `"jan 5 14:30"` | that date, next year's when it has passed |
+| `9:00` | the next time the clock says so |
+| `2026-09-03T09:00:00-07:00` | exactly that moment |
+
+A day with no time means nine in the morning. Times are 24-hour `H:MM`. Quote
+a value with a space in it. Anything else, and any time that isn't strictly in
+the future, is a usage error (exit 2).
 
 ### Short ids
 
@@ -492,22 +540,25 @@ home shows.
 ```bash
 camy feed                     # new + pending cards
 camy feed show 3f2a
-camy feed act 3f2a sweep_archive
+camy feed act 3f2a 1
 camy feed dismiss 3f2a
 ```
 
-Each line shows a short id (`fd_3f2a`), the kind of card, the title, and
-how long ago it arrived. The title prints as plain text on one line,
-without markdown marks; `--json` keeps it as camy.ai sent it. Approval,
-needs-input, escalation and alert cards
-that are still new or pending are marked `!` and counted in the line above
-the list (`2 cards · 1 need a decision`). Other cards are listed without
-the mark.
-With nothing to show, `camy feed` prints `nothing needs a decision`.
+Each line shows a short id (`fd_3f2a`), the kind of card, the title, and how
+long ago it arrived. The title prints as plain text on one line, without
+markdown marks; `--json` keeps it as camy.ai sent it. Approval, needs-input,
+escalation and alert cards that are still new or pending are marked `!` and
+counted in the line above the list (`2 cards · 1 needs a decision`). Other
+cards are listed without the mark. When there are more cards than the list
+shows, the count reads `40+ cards`, and a line under the list names the
+command for a longer one: `there are more: camy feed --limit 100`. With
+nothing to show, `camy feed` prints `nothing needs a decision`.
 
 By default `camy feed` lists new and pending cards only; `--all` lists
 every card whatever its status, including held, snoozed, done, dismissed,
-expired, and archived ones. `-L, --limit int` sets the page size, 1 to 100
+expired, and archived ones. It lists them newest first, with each card's
+state beside it, such as `needs you` or `dismissed`; under `--json` they stay
+in camy.ai's own order. `-L, --limit int` sets the page size, 1 to 100
 (default 40); anything outside that is a usage error (exit 2) before any
 request goes out.
 
@@ -521,8 +572,11 @@ camy feed show 3f2a 90ac
 ```
 
 Prints the full card: title, type, body, and — when the card offers any —
-one line per available action with its action id and label. Name several
-ids to get a card each.
+one line per available action: what to type for it, then its label. That is
+the action's id where the id is a plain word, such as `approve`, and its
+number in the list where several buttons share one id, as on a card that asks
+a question, or where the id isn't a plain word. Name several ids to get a card
+each.
 
 When the card holds a draft Camy will send for you, `feed show` also prints
 it under `WHAT CAMY WILL SEND`: who it goes to, its subject, and its words,
@@ -546,29 +600,41 @@ See [camy feed show](reference/camy_feed_show.md).
 ### Acting on a card
 
 ```bash
-camy feed act 3f2a sweep_archive
-camy feed act 3f2a sweep_archive --note "already handled" --force
+camy feed act 3f2a approve
+camy feed act 3f2a 2
+camy feed act 3f2a 1 --note "already handled" --force
 ```
 
-`ACTION_ID` must be one the card actually offers. When the card resolves,
-the CLI checks the id against the card's own action list before any
+`ACTION_ID` is what `camy feed show` lists: an action id, or a button's
+number. An action id works too where `feed show` lists the number. When the
+card resolves, the CLI checks it against the card's own action list before any
 request is sent, so a typo surfaces as a usage error rather than an opaque
 server failure.
 
-Acting on a card older than the newest 100 by its full id skips the local
-check, and the server has the last word. `--note` attaches an optional
-note to the action.
+On a card that asks a question, press the answer you want by its number. An
+id that several buttons share is refused
+(`"answer" is 3 different buttons on card fd_3f2a`, exit 2). The button for
+your own words takes them from `--note "…"`; without it, the command says
+`that one is your own words` and exits 2.
 
-Like `inbox send`, this confirms before firing: a TTY asks y/N, and a
+When a button opens a link or a report, the web address is printed under the
+✓ line.
+
+Acting on a card older than the newest 100 by its full id skips the local
+check, and the server has the last word; name the action's id there, not a
+number. `--note` attaches an optional note to the action.
+
+Like `inbox send`, this confirms before firing: a TTY asks y/N, naming the
+button, where anything but `y` or `yes` does nothing and exits 8. A
 headless run without `--force` exits 2 — including under `--json`. Script
 it with `--force` once you trust the action id.
 
-If the server doesn't carry the press out, for instance because it came
-too late or the action needs a confirmation in the Camy app first, `act`
-fails with the server's reason (exit 1) instead of printing ✓. The same
-goes for an approve that failed, expired or was stopped before it ran
-(camy.ai's reason, or `camy.ai couldn't approve that card`). An approve
-camy.ai holds for another check is no ✓ either: it exits 4, with
+If the server doesn't carry the press out, for instance because it came too
+late, lost to an answer on another screen, or needs a confirmation in the
+Camy app first, `act` fails with the server's reason (exit 1) instead of
+printing ✓. The same goes for an approve that failed, expired or was stopped
+before it ran (camy.ai's reason, or `camy.ai couldn't approve that card`).
+An approve camy.ai holds for another check is no ✓ either: it exits 4, with
 `camy feed show` and the card's id as the hint. A card already decided
 somewhere else, such as in the Camy app, runs nothing and exits 1 with
 `that card was already decided somewhere else — your approve changed nothing`
@@ -616,11 +682,17 @@ widens the status filter but keeps the default page size of 40.
 
 | Command | Emits |
 |---|---|
-| `inbox`, `inbox outbox`, `feed` | the raw array of rows the server returned — no counts line, no pager |
-| `inbox show`, `inbox read`, `feed show`, `sweep` | the full raw object for the one item requested |
+| `inbox`, `inbox outbox`, `feed` | the array of rows the server returned — no counts line, no pager |
+| `inbox show`, `inbox read`, `feed show`, `sweep` | the server's object for the one item requested |
+| `inbox show -w` | `{"url": "https://…"}`, and the browser still opens |
 | `sweep review` | the server's whole review object, with the batches under a `batches` key |
 | `unsubscribe`, `reply`, `send`, `snooze`, `unsnooze`, `undo`, `sweep set`, `sweep restore`, `feed act`, `feed dismiss` | a small result object on success: either the server's own response, or a locally built `{"ok": true, ...}` for the few that construct their own confirmation |
-| `mark-read`, `unread`, `archive`, `trash`, `restore` | a locally built `{"ok": true, "email_id": "…", "action": "archive"}`, with the full email id |
+| `mark-read`, `unread`, `archive`, `trash`, `restore` | a locally built `{"ok": true, "email_id": "…", "action": "archive"}`, with the full email id, and `provider_synced` (`true` or `false`) when camy.ai says whether your mailbox changed too |
+
+Rows and objects come as the server sent them, less the
+[fields camy leaves out](scripting.md#fields-camy-leaves-out). A reply or an
+email held for your tap prints no result object: see
+[Sending new mail](#sending-new-mail).
 
 An empty list is `[]`, never `null`, for all three listings, so
 `jq '.[]'` is safe on an empty inbox. `--raw` swaps the array for the

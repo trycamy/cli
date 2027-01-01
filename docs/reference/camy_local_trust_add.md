@@ -1,6 +1,6 @@
 ## camy local trust add
 
-Trust a command in this project — it auto-runs with no prompt
+Let Camy run a command in this project without asking
 
 ### Synopsis
 
@@ -19,11 +19,17 @@ never be granted — the floor holds at grant time too.
 camy local trust add [--prefix] -- COMMAND [ARGS...] [flags]
 ```
 
+### Examples
+
+```
+camy local trust add -- npm test
+```
+
 ### Options
 
 ```
   -h, --help     help for add
-      --prefix   match every command starting with this argv (largest blast radius — prefer exact grants)
+      --prefix   let everything that starts with this command run too; safer without it
 ```
 
 ### Options inherited from parent commands
@@ -57,5 +63,5 @@ camy local trust add [--prefix] -- COMMAND [ARGS...] [flags]
 
 ### SEE ALSO
 
-* [camy local trust](camy_local_trust.md)	 - Pre-approved commands for this project (auto-run without a prompt)
+* [camy local trust](camy_local_trust.md)	 - Commands Camy may run in this project without asking
 

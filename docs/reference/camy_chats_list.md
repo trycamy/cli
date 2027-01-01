@@ -6,6 +6,12 @@ Your chat sessions — newest first
 camy chats list [flags]
 ```
 
+### Examples
+
+```
+camy chats list
+```
+
 ### Options
 
 ```

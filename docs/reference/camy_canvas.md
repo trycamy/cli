@@ -56,19 +56,19 @@ camy canvas [flags]
 
 * [camy](camy.md)	 - Camy in your terminal — the same agent, memory, and cloud computer you run at camy.ai
 * [camy canvas access](camy_canvas_access.md)	 - Who can reach a published site
-* [camy canvas cat](camy_canvas_cat.md)	 - Print one canvas file — raw bytes, pipe freely
+* [camy canvas cat](camy_canvas_cat.md)	 - Print one canvas file, exactly as it is
 * [camy canvas domain](camy_canvas_domain.md)	 - Custom domain for a published site
 * [camy canvas export](camy_canvas_export.md)	 - Download the canvas as pwa · capacitor · zip
 * [camy canvas files](camy_canvas_files.md)	 - List the canvas files
-* [camy canvas indexable](camy_canvas_indexable.md)	 - Search-engine indexing opt-out
+* [camy canvas indexable](camy_canvas_indexable.md)	 - Let search engines list a site, or keep it out
 * [camy canvas open](camy_canvas_open.md)	 - Open this chat's canvas at camy.ai
 * [camy canvas preview](camy_canvas_preview.md)	 - Open the canvas in YOUR browser — a local checkout, no publish
 * [camy canvas publish](camy_canvas_publish.md)	 - Publish the canvas as a live site — the host is confirmed before it's claimed
 * [camy canvas pull](camy_canvas_pull.md)	 - Write the canvas files to a local directory
-* [camy canvas restore](camy_canvas_restore.md)	 - Roll the canvas back to a checkpoint
+* [camy canvas restore](camy_canvas_restore.md)	 - Bring the canvas back to a snapshot
 * [camy canvas rollback](camy_canvas_rollback.md)	 - Roll a published site back — no version means one publish back
 * [camy canvas sites](camy_canvas_sites.md)	 - Published sites — every canvas that shipped
-* [camy canvas snapshot](camy_canvas_snapshot.md)	 - Checkpoint the canvas as it stands
-* [camy canvas snapshots](camy_canvas_snapshots.md)	 - Checkpoints of this canvas, newest first
+* [camy canvas snapshot](camy_canvas_snapshot.md)	 - Save a snapshot of the canvas as it stands
+* [camy canvas snapshots](camy_canvas_snapshots.md)	 - Snapshots of this canvas, newest first
 * [camy canvas versions](camy_canvas_versions.md)	 - Published versions of a site, newest first
 

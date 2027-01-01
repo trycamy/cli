@@ -6,6 +6,12 @@ Render a transcript
 camy chats show ID [flags]
 ```
 
+### Examples
+
+```
+camy chats show ch_0a4f
+```
+
 ### Options
 
 ```

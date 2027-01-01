@@ -1,9 +1,15 @@
 ## camy device enroll
 
-Link this Mac to your Camy account — zero capabilities until you grant one
+Link this Mac to your Camy account; it can do nothing until you allow something
 
 ```
 camy device enroll [flags]
+```
+
+### Examples
+
+```
+camy device enroll
 ```
 
 ### Options
@@ -44,5 +50,5 @@ camy device enroll [flags]
 
 ### SEE ALSO
 
-* [camy device](camy_device.md)	 - Link this computer to your Camy account and run as a resident agent
+* [camy device](camy_device.md)	 - Link this computer to your Camy account, and answer what Camy asks to use on it
 

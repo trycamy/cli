@@ -6,6 +6,12 @@ Custom domain for a published site
 camy canvas domain SITE [flags]
 ```
 
+### Examples
+
+```
+camy canvas domain my-site
+```
+
 ### Options
 
 ```
@@ -46,5 +52,5 @@ camy canvas domain SITE [flags]
 
 * [camy canvas](camy_canvas.md)	 - what the agent built — files, sites, snapshots
 * [camy canvas domain set](camy_canvas_domain_set.md)	 - Attach a custom domain — --clear removes it
-* [camy canvas domain verify](camy_canvas_domain_verify.md)	 - Check the pending DNS TXT challenge
+* [camy canvas domain verify](camy_canvas_domain_verify.md)	 - Check whether the domain points here yet
 

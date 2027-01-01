@@ -6,6 +6,12 @@ What this computer may currently touch
 camy device scope list [flags]
 ```
 
+### Examples
+
+```
+camy device scope list
+```
+
 ### Options
 
 ```

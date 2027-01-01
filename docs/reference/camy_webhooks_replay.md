@@ -1,6 +1,6 @@
 ## camy webhooks replay
 
-Re-enqueue a dead letter (fresh idempotency key)
+Send a failed delivery again
 
 ```
 camy webhooks replay ID DEAD_LETTER_ID [flags]
@@ -50,5 +50,5 @@ camy webhooks replay ID DEAD_LETTER_ID [flags]
 
 ### SEE ALSO
 
-* [camy webhooks](camy_webhooks.md)	 - Endpoints, deliveries, synthetic triggers, dead-letter replay
+* [camy webhooks](camy_webhooks.md)	 - Send events to a server of yours: addresses, deliveries, retries
 

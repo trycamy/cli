@@ -55,7 +55,7 @@ camy chats search "invoice"      every message that mentions it
 ### SEE ALSO
 
 * [camy](camy.md)	 - Camy in your terminal — the same agent, memory, and cloud computer you run at camy.ai
-* [camy chats export](camy_chats_export.md)	 - Portable markdown to stdout
+* [camy chats export](camy_chats_export.md)	 - Print a chat as markdown
 * [camy chats list](camy_chats_list.md)	 - Your chat sessions — newest first
 * [camy chats prune](camy_chats_prune.md)	 - Delete sessions with no messages (the current chat and agent chats are kept)
 * [camy chats search](camy_chats_search.md)	 - Find a message across your chats

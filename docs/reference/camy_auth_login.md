@@ -1,6 +1,6 @@
 ## camy auth login
 
-Sign in from the browser — one click there, an expiring key here
+Sign in from the browser — one click there, an expiring key here that reads and chats
 
 ```
 camy auth login [flags]
@@ -22,7 +22,7 @@ camy auth login [flags]
       --code            email + one-time code instead of the browser
   -h, --help            help for login
       --no-device       Sign in without linking this Mac
-      --scopes string   scope grammar: +add,-remove relative to the default set, or 'all'
+      --scopes string   add or drop permissions: +add,-remove from what this terminal has (a new sign-in reads and chats), or 'all'
       --with-key        paste an existing key
 ```
 

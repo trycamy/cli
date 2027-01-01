@@ -6,6 +6,12 @@ Clear one setting back to its default
 camy config unset KEY [flags]
 ```
 
+### Examples
+
+```
+camy config unset color
+```
+
 ### Options
 
 ```

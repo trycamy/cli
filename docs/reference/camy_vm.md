@@ -55,13 +55,13 @@ camy vm shell                    a live shell
 * [camy vm apps](camy_vm_apps.md)	 - What's running inside the workspace
 * [camy vm exec](camy_vm_exec.md)	 - Run a command on your workspace — the remote exit code becomes your exit code
 * [camy vm logout-everywhere](camy_vm_logout-everywhere.md)	 - Log your computer out of every site: forget saved logins, clear its browser, stop its tasks
-* [camy vm ls](camy_vm_ls.md)	 - Every VM you own, across roles
+* [camy vm ls](camy_vm_ls.md)	 - Every workspace you have
 * [camy vm provision](camy_vm_provision.md)	 - Refused here: set up your workspace in the Camy app or at camy.ai
 * [camy vm resize](camy_vm_resize.md)	 - Refused here: resize your workspace in the Camy app or at camy.ai
-* [camy vm shell](camy_vm_shell.md)	 - A live PTY on your workspace — resize and all
+* [camy vm shell](camy_vm_shell.md)	 - Open a shell on your workspace
 * [camy vm sizes](camy_vm_sizes.md)	 - Available workspace sizes, credits, and the GPU add-on
-* [camy vm start](camy_vm_start.md)	 - Start the workspace (blocks until it's actually ready)
+* [camy vm start](camy_vm_start.md)	 - Start the workspace, and wait until it's ready
 * [camy vm status](camy_vm_status.md)	 - Workspace state
-* [camy vm stop](camy_vm_stop.md)	 - Suspend the workspace (EBS preserved; async — poll vm status)
+* [camy vm stop](camy_vm_stop.md)	 - Stop the workspace; your files are kept
 * [camy vm url](camy_vm_url.md)	 - The workspace's public URL
 

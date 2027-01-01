@@ -1,9 +1,15 @@
 ## camy auth logout
 
-Remove the local key; --revoke also kills it server-side
+Sign out on this computer; --revoke also ends the key everywhere
 
 ```
 camy auth logout [flags]
+```
+
+### Examples
+
+```
+camy auth logout
 ```
 
 ### Options
@@ -11,7 +17,7 @@ camy auth logout [flags]
 ```
       --confirm string   confirmation word for --revoke in scripts
   -h, --help             help for logout
-      --revoke           also revoke the key server-side
+      --revoke           also end the key everywhere
 ```
 
 ### Options inherited from parent commands

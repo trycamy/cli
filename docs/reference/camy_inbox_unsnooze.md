@@ -6,6 +6,12 @@ Bring a snoozed email back now
 camy inbox unsnooze ID [flags]
 ```
 
+### Examples
+
+```
+camy inbox unsnooze em_7f31
+```
+
 ### Options
 
 ```

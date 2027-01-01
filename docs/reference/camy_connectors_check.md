@@ -6,6 +6,12 @@ Check a connection now
 camy connectors check NAME [flags]
 ```
 
+### Examples
+
+```
+camy connectors check slack
+```
+
 ### Options
 
 ```

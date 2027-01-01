@@ -13,6 +13,12 @@ Settings → Your computers.
 camy device forget [flags]
 ```
 
+### Examples
+
+```
+camy device forget
+```
+
 ### Options
 
 ```
@@ -50,5 +56,5 @@ camy device forget [flags]
 
 ### SEE ALSO
 
-* [camy device](camy_device.md)	 - Link this computer to your Camy account and run as a resident agent
+* [camy device](camy_device.md)	 - Link this computer to your Camy account, and answer what Camy asks to use on it
 

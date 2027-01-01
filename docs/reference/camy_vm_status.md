@@ -6,6 +6,12 @@ Workspace state
 camy vm status [flags]
 ```
 
+### Examples
+
+```
+camy vm status
+```
+
 ### Options
 
 ```

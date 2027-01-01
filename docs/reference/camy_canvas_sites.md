@@ -6,6 +6,12 @@ Published sites — every canvas that shipped
 camy canvas sites [flags]
 ```
 
+### Examples
+
+```
+camy canvas sites
+```
+
 ### Options
 
 ```

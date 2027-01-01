@@ -1,24 +1,21 @@
-## camy calls search
+## camy device resume
 
-Find a call by what was said
+Let Camy run on this computer again after camy stop
 
 ```
-camy calls search QUERY... [flags]
+camy device resume [flags]
 ```
 
 ### Examples
 
 ```
-  camy calls search "the plumber"
-  camy calls search "invoice" --filter need_you
+camy device resume
 ```
 
 ### Options
 
 ```
-      --filter string   all|need_you|messages|handled|spam
-  -h, --help            help for search
-  -L, --limit int       page size (default 25, most recent first) (default 25)
+  -h, --help   help for resume
 ```
 
 ### Options inherited from parent commands
@@ -52,5 +49,5 @@ camy calls search QUERY... [flags]
 
 ### SEE ALSO
 
-* [camy calls](camy_calls.md)	 - your call history, searchable by what was said
+* [camy device](camy_device.md)	 - Link this computer to your Camy account, and answer what Camy asks to use on it
 

@@ -6,9 +6,16 @@ Your API keys with created, expiry and last-used
 camy keys list [flags]
 ```
 
+### Examples
+
+```
+camy keys list
+```
+
 ### Options
 
 ```
+      --all    expired keys too
   -h, --help   help for list
 ```
 

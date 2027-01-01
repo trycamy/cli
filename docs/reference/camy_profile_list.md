@@ -6,6 +6,12 @@ List the profiles on this computer
 camy profile list [flags]
 ```
 
+### Examples
+
+```
+camy profile list
+```
+
 ### Options
 
 ```

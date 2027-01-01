@@ -48,7 +48,7 @@ camy auth logout --revoke        remove the key here and kill it server-side
 ### SEE ALSO
 
 * [camy](camy.md)	 - Camy in your terminal — the same agent, memory, and cloud computer you run at camy.ai
-* [camy auth login](camy_auth_login.md)	 - Sign in from the browser — one click there, an expiring key here
-* [camy auth logout](camy_auth_logout.md)	 - Remove the local key; --revoke also kills it server-side
-* [camy auth status](camy_auth_status.md)	 - Identity, key prefix, scopes, api_url
+* [camy auth login](camy_auth_login.md)	 - Sign in from the browser — one click there, an expiring key here that reads and chats
+* [camy auth logout](camy_auth_logout.md)	 - Sign out on this computer; --revoke also ends the key everywhere
+* [camy auth status](camy_auth_status.md)	 - Who you're signed in as, and what this key can do
 

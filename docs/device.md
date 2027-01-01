@@ -1,9 +1,10 @@
 # Your Mac as a device
 
 Camy can run on your own Mac as a resident agent: a background process that
-stays linked to your account, holds only the capabilities you grant it, and
-keeps a local record of everything it accepted or refused. This page covers
-installing it, linking it, granting it scopes, and taking it back.
+stays linked to your account, holds only the capabilities you grant it and
+then allow on this Mac, and keeps a local record of everything it accepted or
+refused. This page covers installing it, linking it, granting it scopes,
+saying yes to them, and taking it back.
 
 You can link this Mac from any install of `camy`: `camy device enroll`, and
 linking as you sign in with `camy auth login`, work from the one-line
@@ -79,7 +80,9 @@ Camy.app, is running during the last days before the expiry (see
 the link expires and `camy auth login` links this Mac again (see
 [Status](#status)). `camy device forget` removes both.
 
-A freshly linked Mac can do nothing. Every capability is a grant you add.
+A freshly linked Mac can do nothing. Every capability is a grant you add, and
+each grant does nothing until someone
+[says yes to it on this Mac](#say-yes-to-a-grant-on-this-mac).
 
 ## Grant and remove scopes
 
@@ -102,6 +105,25 @@ no path, it refuses with `which folders? give at least one PATH`.
 RFC 3339 end time instead of standing, and `--mode-ceiling` sets the highest
 mode the grant is honored in (`watching` unless you set it).
 
+At a terminal, `add` makes the grant and then asks you to allow it, as
+described in [the next section](#say-yes-to-a-grant-on-this-mac). With
+`--no-input`, or without a terminal, it makes the grant, leaves it waiting,
+and exits 0:
+
+```text
+  ○ waiting for you on MacBook Air — run camy device in its terminal to allow it
+```
+
+With `--json` it prints the grant with `"waiting": true`, also exit 0. A
+script that adds a grant can't count on it until a person has run
+`camy device` on this Mac.
+
+Adding or removing a grant needs the `keys:manage` permission, which a plain
+`camy auth login` doesn't give this terminal's key. camy
+[asks for it once in your browser](authentication.md#when-a-command-needs-another-permission),
+as `managing keys`, and carries on. Where it can't ask, such as in a script or
+with `--json`, the command is refused with exit 3 and nothing changes.
+
 A PATH can be a folder, which covers everything beneath it, or a single
 file, which covers only that file. `~` means your home folder on this Mac,
 whether you add the grant here or in Settings. The resident agent skips a
@@ -115,16 +137,73 @@ refuses anything more before it asks Camy:
 camy: MacBook Air's key isn't hardware-backed, so it can only be granted reading — files.write needs a Secure Enclave key.
 ```
 
-`camy device scope list` shows what this Mac may currently touch: each live
-grant's capability, paths, and id. Revoked and expired grants are left out.
+`camy device scope list` shows each live grant's capability, paths, and id. A
+grant nobody has allowed here yet is marked `waiting for you — camy device`,
+and with `--json` its row carries `"waiting": true`; the field is absent on a
+grant you allowed. A script that reads the list as what Camy can touch must
+skip the rows with `waiting`. Revoked and expired grants are left out.
 
 `camy device scope remove` takes a grant's id, or a prefix of it that matches
 only one live grant, and asks before it removes anything. Give the exact id
 of a grant that is already revoked or expired and camy reports
 `<id> was already off.` and sends nothing. A prefix only matches live grants,
 so a prefix of a revoked or expired grant, like an id this Mac has no grant
-for, is a usage error (`<name> has no grant "<prefix>"`) that points you at
-`camy device scope list`.
+for, is a usage error (`<name> has no permission "<prefix>"`) that points you
+at `camy device scope list`.
+
+## Say yes to a grant on this Mac
+
+```bash
+camy device
+```
+
+A grant can be made from elsewhere, such as Settings on camy.ai, so it does
+nothing until a person allows it in a terminal on this Mac. After you update,
+grants you already had ask once too. A `y` to the folder question at the end of
+`camy auth login` already counts as this yes for that folder.
+
+With grants waiting, `camy device` shows a card for each in turn, headed
+`GRANT · waiting for you`. Its first line says what you would allow, such as
+`Let Camy read ~/Documents`, or `Let Camy keep reading ~/Documents` for one
+you already had. Under it are what the grant does, how far it reaches
+(`this folder and beneath it`, or `this file only`), and, for a grant that
+lapses if nobody answers, when it does. Network, a higher mode, an end time,
+or a single task is listed when the grant has one. A folder that is a link is
+named by where it leads, and one that isn't there is marked
+`not on this Mac right now`. Then it asks `allow? [y/n]`:
+
+| Answer | What happens |
+|---|---|
+| `y` | The grant works from then on: `✓ allowed     Camy can read ~/Documents on MacBook Air` |
+| `n` | The grant is removed: `○ declined    reading ~/Documents · the grant is gone` |
+| Enter, or anything else | It stays as it is: `○ still waiting — it does nothing until you allow it · camy device asks again` |
+
+Only an answer typed at the terminal counts. There is no `--yes`, and
+`--force` doesn't answer for you. All three answers exit 0. When grants wait
+but camy can't ask, `camy device` exits 2: without a terminal it says
+`allowing a grant needs a terminal on this Mac`, and at one, with `--json`,
+`--jq`, `--template`, or `--no-input`, it says
+`allowing a grant needs your answer here`. If Camy can't be reached, it says
+so and takes no answer. With nothing waiting, or on a Mac that isn't linked,
+`camy device` prints its help.
+
+A yes covers what the card showed and nothing more. If the grant gets wider, or
+the folder changes to lead somewhere else, camy asks again. Removing a grant,
+here or in Settings, removes its yes with it. The agent uses a grant only when
+both Camy and your yes on this Mac allow it.
+
+While grants wait, other camy commands that succeed at a terminal on this Mac
+end with a reminder on stderr. `--quiet` turns it off:
+
+```text
+  ○ 2 grants are waiting for your OK on this Mac · camy device
+```
+
+Camy never runs `camy device` for you. A command from the agent that tries is
+refused with
+`camy device is yours to run, in your own terminal — Camy never runs it`. The
+`camy local trust` commands that change what runs without asking are refused
+the same way; see [Trust](local-bridge.md#trust).
 
 ## Status
 
@@ -133,21 +212,24 @@ camy device status
 ```
 
 One sentence about the link, then the mode, what this Mac can do (each
-capability with the folders it covers, such as
+capability you allowed, with the folders it covers, such as
 `files.read on /Users/you/Projects`), the last time this Mac reached Camy
 (`last talked`, shown only when Camy answered this status read), its offline
-lease, and whether the resident agent is running, with its process id while
-it is. A link can be **active**, still **pending** setup, **paused** with its
-scopes frozen but kept, in need of a **recheck** with scopes suspended until
-Camy confirms it is still running genuine Camy software, **suspended**, or
-**revoked**. A Mac that has not reached Camy for 72 hours, or for the
-shorter limit Camy sets for it, suspends itself and refuses every capability
-until it reconnects; one that stays quiet for a long while is suspended on
-the server side, and reconnecting resumes it with its scopes intact. `--json`
-gives the same as an object, with `agent_running` and, while the agent runs,
-`agent_pid`. It also carries `key_expired`, `key_renewal_blocked`, and, once
-this Mac knows it, `key_expires_at`, the expiry of this Mac's own
-credential.
+lease, and whether the resident agent is running, with its process id while it
+is. Grants that still need your yes are in a row of their own, `waiting`,
+which ends `— camy device to allow it`; while none is allowed, `can do` reads
+`nothing until you say yes`. A link can be **active**, still **pending**
+setup, **paused** with its scopes frozen but kept, in need of a **recheck**
+with scopes suspended until Camy confirms it is still running genuine Camy
+software, **suspended**, or **revoked**. A Mac that has not reached Camy for a
+few days, or for the shorter limit Camy sets for it, suspends itself and
+refuses every capability until it reconnects; one that stays quiet for a long
+while is suspended on the server side, and reconnecting resumes it with its
+scopes intact. `--json` gives the same as an object, with `agent_running` and,
+while the agent runs, `agent_pid`. Its `scopes` include the grants that wait,
+each with `"waiting": true`. It also carries `key_expired`,
+`key_renewal_blocked`, and, once this Mac knows it, `key_expires_at`, the
+expiry of this Mac's own credential.
 
 The resident agent renews that credential on its own as its expiry nears,
 while the link is active or paused. A suspended Mac, or one waiting on a
@@ -177,7 +259,7 @@ the offline lease, and the agent row, with no last-contact time. If linking
 isn't on for your account, the sentence about the link is
 `Linking a computer isn't on for your account yet.` instead.
 
-On a Mac that isn't linked, `status`, `forget`, and `logs` stop with
+On a Mac that isn't linked, `status`, `resume`, `forget`, and `logs` stop with
 `This Mac isn't linked to a Camy account.` and point you at
 `camy device enroll`. The `scope` verbs give the same refusal once this
 terminal is signed in (and, for `scope add`, once its flags and PATH are
@@ -207,8 +289,8 @@ agent acts only while the link is active.
 
 `logs` shows the last 200 lines of the agent's own log. The log lives in
 `~/Library/Logs/Camy/` and rotates at 5 MB, keeping three older files, so it
-never grows without bound. When the agent exits with an error, the log keeps
-the reason, with the one exception below.
+never grows without bound. When the agent exits with an error, the log usually
+says why.
 
 Only one agent runs per profile. A second `camy device run`, the command the
 LaunchAgent starts (`camy device --help` doesn't list it), stops before it
@@ -220,28 +302,23 @@ LaunchAgent doesn't restart it. It writes this line to the agent's log, where
   ⋮ MacBook Air is already being watched by another camy device run (pid 4812) — this one stops.
 ```
 
-The agent refuses to start, without touching the network, when this Mac
-isn't linked, its own credential is missing, it was stopped with
+The agent refuses to start, without touching the network, when this Mac isn't
+linked, its own credential is missing, it was stopped with
 [`camy stop`](#stop-it-now), its link is already known to be revoked, or an
 earlier run already recorded that its credential expired. Each of these
 refusals writes its reason to the agent's log and ends without an error, so
 the LaunchAgent doesn't start it again before your next login. When the Mac
 isn't linked, the reason is in `~/Library/Logs/Camy/agent.log`, and
-`camy device logs` won't show it until the Mac is linked again. The
-first start after an expiry no run has recorded reaches Camy once, learns of
-the expiry, records it, and stops without wiping anything. If Camy answers the agent's first
-connection by saying it could not confirm which Mac is connecting, the agent
-exits with an error instead of running without a device's protections. It writes nothing to its log that
-explains why. Under `install`, the LaunchAgent starts it again about every 10
-seconds, and each start repeats the check.
+`camy device logs` won't show it until the Mac is linked again. The first
+start after an expiry no run has recorded reaches Camy once, learns of the
+expiry, records it, and stops without wiping anything.
 
-While it runs, the agent checks in with Camy every 30 seconds. Each check-in
-carries this Mac's current grants, so a change reaches a connected Mac
-without a restart. A change that takes something away, such as a grant
-removed or expired, or a new Off rule, applies at once and stops anything
-still running under the old grants. A change that only adds lets running
-commands finish first, for up to two minutes; meanwhile a new call is
-refused with `<name> is picking up a change to what it may do — try again in a moment.`
+While it runs, the agent checks in with Camy regularly. A change to this Mac's
+grants, or a yes you give with `camy device`, reaches it without a restart.
+Taking something away, such as a grant removed or expired, or a new Off rule,
+applies at once and stops anything still running under the old grants. Adding
+something gives running commands time to finish first. Until then a new call
+is refused with `try again in a moment`.
 
 With each check-in the agent also reads the folder and command rules set for
 this Mac in Settings, and refuses anything set to Off on its own: a file tool
@@ -262,15 +339,27 @@ names, and a read-only command that runs without asking you is kept away
 from secret files and credential stores too.
 
 A rule set to Allow never adds a grant. A Mac whose signing key is kept in a
-file, which is every Mac this release links, skips every `files.write` and
-`shell.exec` grant, so no write runs under an Allow rule there. On a Mac
-with a hardware-backed key, when Camy approves a write or a command under an
-Allow rule without asking you, this Mac runs it on Camy's
-signed approval, as it would your own yes, and only inside the grants it
-already holds. For a folder's Allow rule, this Mac first follows every link
+file skips every `files.write` and `shell.exec` grant, so no write runs under
+an Allow rule there. On a Mac with a hardware-backed key, when Camy approves a
+write or a command under an Allow rule without asking you, this Mac runs it on
+Camy's signed approval, as it would your own yes, and only inside the grants
+it already holds. For a folder's Allow rule, this Mac first follows every link
 on the way to the target. A write or command that a link leads outside that
 folder, or into a folder set to Ask or Off, is refused and nothing runs;
 asking again shows you a card.
+
+## What this Mac tells Camy about its folders
+
+When you link this Mac, with `camy device enroll` or `camy auth login`, camy
+tells Camy which of seven usual folders your home folder has: Documents,
+Desktop, Developer, Projects, Code, Sites, and iCloud Drive.
+
+After that, each check-in of the resident agent, and each yes or no you give
+to a grant, says where your home folder is, and which of the folders you
+allowed, and of the usual ones a grant names, aren't on this Mac right now.
+
+For all of this camy only checks whether a folder is there. It doesn't open
+it or list what is in it.
 
 ## Stop it now
 
@@ -283,20 +372,34 @@ works when nothing else does:
 
 ```text
 ✓ stopped — the agent isn't watching this Mac anymore.
+  camy device resume  lets Camy run here again
 ```
 
-On a linked Mac the stop also holds: the agent refuses to start again, even
-at your next login, until you run `camy device install`. Each time it
-refuses, its log reads
-`<name> is paused — Camy won't run anything on it until you resume it.`
-Despite that wording, resuming this Mac in Settings doesn't undo the stop;
-only `camy device install` does. `camy device status` doesn't mention the
-stop either: it shows the link's status from Camy, such as active, with the
-agent `not running`. If camy can't record the stop, it still stops the agent
-first and then says what it couldn't record. When no agent is running, it
-says `the agent on this Mac isn't running.` That includes an agent that
-crashed and left its process id behind: camy never signals whatever process
-has that id now, and `camy device status` shows the agent `not running`.
+On a linked Mac the stop also holds: the agent refuses to start again, even at
+your next login, until you run `camy device resume` or `camy device install`.
+Resuming this Mac in Settings doesn't undo the stop. While it holds,
+`camy device status` says `<name> is stopped here, with camy stop.` and names
+`camy device resume`. When no agent is running, `camy stop` says
+`the agent on this Mac isn't running.`
+
+To undo the stop:
+
+```bash
+camy device resume
+```
+
+```text
+✓ MacBook Air isn't stopped anymore. Camy can run here again.
+```
+
+It needs no network and no Camy.app, so it works on any linked computer. It
+lifts the stop and doesn't start the agent: an installed agent starts at your
+next login, and `camy device install` starts it now. It undoes only
+`camy stop`. If this Mac is also paused, suspended, or revoked at Camy, that
+still holds, and camy says so. On a Mac that isn't stopped it says
+`<name> isn't stopped.` and exits 0. `--json` gives
+`{"ok": true, "resumed": true}`, with `resumed` `false` when there was no stop
+to undo.
 
 ## The ledger
 
@@ -330,30 +433,30 @@ Three actions, deliberately separate:
   again. `camy auth login` or `camy device enroll` then links the Mac again,
   with no `camy device forget` first.
 - **`camy device forget`** erases this Mac's half of the link: the key, the
-  stored credential, the record, the ledger, and the link's cached files, so
-  nothing of it carries over to a link you make later. The agent's log in
-  `~/Library/Logs/Camy/` stays; nothing in it affects a new link.
-  First it stops this profile's resident agent, if it is running, so the
+  stored credential, the record, the ledger, the grants you allowed, and the
+  link's cached files, so nothing of it carries over to a link you make later.
+  The agent's log in `~/Library/Logs/Camy/` stays; nothing in it affects a new
+  link. First it stops this profile's resident agent, if it is running, so the
   agent can't keep working on the old link or bring it back, and it removes
-  the agent's LaunchAgent, so macOS doesn't start the agent again at your
-  next login. A LaunchAgent that runs another profile is left alone. When
-  this terminal is signed in to your account, it also revokes the link on
-  the server (`✓ this Mac forgot its link to Camy, and <name> is revoked.`);
-  otherwise it says to revoke it there too. With `--json`, the object
-  carries `launch_agent_removed`, `true` when it removed the LaunchAgent.
-  If this Mac's own credential can't be removed, for example because the
-  keychain is locked or denies access, `forget` stops before it erases the
-  record, the ledger or the cached files, and exits 1 saying the key is
-  still stored. Unlock or allow access to the keychain and run
-  `camy device forget` again.
-  A Mac you forgot with an earlier version keeps its LaunchAgent, which now
+  the agent's LaunchAgent, so macOS doesn't start the agent again at your next
+  login. A LaunchAgent that runs another profile is left alone. When this
+  terminal is signed in to your account, it also revokes the link on the
+  server (`✓ this Mac forgot its link to Camy, and <name> is revoked.`);
+  otherwise it says to revoke it there too. Revoking needs `keys:manage` as
+  well; if this terminal's key doesn't have it, camy asks for it in your
+  browser, and if you turn that down the link isn't revoked. With `--json`, the object
+  carries `launch_agent_removed`, `true` when it removed the LaunchAgent. If
+  this Mac's own credential can't be removed, for example because the keychain
+  is locked or denies access, `forget` stops before it erases the record, the
+  ledger or the cached files, and exits 1 saying the key is still stored.
+  Unlock or allow access to the keychain and run `camy device forget` again. A
+  Mac you forgot with an earlier version keeps its LaunchAgent, which now
   starts once at each login and stops; `camy device uninstall` removes it.
 - **`camy device uninstall`** stops the background agent. The link stays.
 
-A revoke is the only answer from Camy that clears this Mac's grants. An
-expired credential, a suspended account, or a server error leaves them in
-place, and a credential Camy stops recognizing counts as revoked only once
-that has held for three minutes.
+Camy clears this Mac's grants only when the link is revoked, or when Camy
+keeps refusing this Mac's credential. An expired credential, a suspended
+account, or a server error leaves them in place.
 
 A `camy` chat session that offers this computer through
 [the local bridge](local-bridge.md) is taken back when Camy disconnects it:

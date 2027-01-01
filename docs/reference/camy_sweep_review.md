@@ -1,9 +1,15 @@
 ## camy sweep review
 
-Every call the sweep made, restorable
+Everything the sweep moved, each one you can put back
 
 ```
 camy sweep review [flags]
+```
+
+### Examples
+
+```
+camy sweep review
 ```
 
 ### Options

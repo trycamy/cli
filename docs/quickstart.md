@@ -27,9 +27,14 @@ your phone instead. It's left out when stderr isn't a terminal, with
 `--accessible`, `CAMY_ACCESSIBLE=1` or `TERM=dumb`, in a locale that isn't
 UTF-8, and in a terminal narrower than 37 columns.
 
-The "signed in" summary — who you are, the key's prefix, its scopes, when
+The "signed in" summary — who you are, the key's prefix, what it can do, when
 it expires — prints to stderr, so stdout stays clean if you ever wrap this
 in a script.
+
+The key reads and chats. When a command sends, changes, or runs something,
+camy asks you in your browser, once for each permission, and the command
+carries on by itself when you allow it. See
+[When a command needs another permission](authentication.md#when-a-command-needs-another-permission).
 
 Two other ways in exist if the browser handoff doesn't fit:
 
@@ -162,6 +167,10 @@ run code outside your machine. Run a command on it directly:
 ```bash
 camy vm exec -- pytest -q
 ```
+
+The first time, camy asks you in your browser to let this terminal run
+commands there. A stopped workspace is started for you, and camy says what
+it costs while it runs.
 
 The remote command's exit code (0-254) becomes your shell's exit code, the
 same way `ssh` behaves; camy's own failures for this command exit 255. See

@@ -1,9 +1,15 @@
 ## camy local trust remove-path
 
-Revoke a trusted path
+Forget a noted path
 
 ```
 camy local trust remove-path PATH [flags]
+```
+
+### Examples
+
+```
+camy local trust remove-path README.md
 ```
 
 ### Options
@@ -43,5 +49,5 @@ camy local trust remove-path PATH [flags]
 
 ### SEE ALSO
 
-* [camy local trust](camy_local_trust.md)	 - Pre-approved commands for this project (auto-run without a prompt)
+* [camy local trust](camy_local_trust.md)	 - Commands Camy may run in this project without asking
 

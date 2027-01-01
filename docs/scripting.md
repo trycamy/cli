@@ -89,10 +89,17 @@ Since 1.0.3 the shapes are uniform across commands:
   empty too, such as `entries` in `camy ledger --json` and `aliases` in
   `camy alias --json`.
 - A bare [`camy calls`](reference/camy_calls.md) or
-  [`camy runs`](reference/camy_runs.md) lists your calls or runs since
-  1.0.7 (it printed its help before, under `--json` too). Its `--json` is
-  camy.ai's own answer as one object, with the rows under `items`, not an
-  array.
+  [`camy runs`](reference/camy_runs.md) lists your calls or runs, and its
+  `--json` is an array like every other listing, so a script reads `.[]`.
+  Add `--raw` for camy.ai's own object, with the rows under `items` and,
+  beside them, `counts` for calls and `has_more` for runs.
+- The searches (`camy calls search`, `camy runs search`, `camy jobs search`)
+  print camy.ai's own answer as one object, because it also says whether
+  more matched.
+- `camy calls show ID --json` prints one call, with whichever of these
+  camy.ai sent: `id`, `caller_name`, `caller_number`, `direction`, `status`,
+  `started_at`, `answered_at`, `ended_at`, `duration_seconds`, `ai_summary`,
+  `transcript`, `forwarded_to` and `voicemail_deleted`.
 - Since 1.0.7 `camy ledger` and `camy local trust list` print their rows
   on stdout, with the header line on stderr, so `$(camy ledger)` and a pipe
   hold them and `-q` doesn't hide them. Before, every row went to stderr.
@@ -115,23 +122,33 @@ Since 1.0.3 the shapes are uniform across commands:
   eight-character form in human output; it is a compatibility flag, so
   don't build new scripts on it.
 - `--raw` on a listing hands you the endpoint's own body instead of the
-  array, for the wire shape; it does not apply to `--all` sweeps, and
-  `camy approvals --json` stays narrowed (see below) with or without it.
+  array, with its cursors and counts, less the
+  [fields camy leaves out](#fields-camy-leaves-out); it does not apply to
+  `--all` sweeps, and `camy approvals --json` stays narrowed (see below) with
+  or without it.
+- A command that **opens the browser** (`camy canvas open`, `camy docs --web`,
+  `camy jobs show ID --web` and every other `--web`) prints
+  `{"url": "https://…"}` under `--json` and still opens it. Without `--json`
+  it prints the bare link.
 
 Where a command wraps a server response that is not a listing, the JSON is
-the server's own shape passed through unchanged. [`camy status --json`](reference/camy_status.md)
-gives you `approvals`, `inbox_counts`, `jobs`, `workspace`, `credits`,
-`run_meter` and `activity`; what is inside them is defined by the API, not by
-the CLI, except for three keys. `approvals` holds the same rows
-`camy approvals --json` prints (below), and counts what that command lists.
-`workspace` keeps only `status`, `state`, `instance_type`,
-`workspace_size` and `tier`; [`camy vm status --json`](reference/camy_vm_status.md)
-has the full record. `credits` is described below. `run_meter` holds context
-and credit usage for a turn in progress, and is `null` unless a turn is
-currently live on your last chat on this profile. `activity` holds the
-server's counts of what Camy did in the last day, and is `null` when they
-can't be read. Treat the keys camy itself documents as stable,
-and treat a pass-through row as something that can gain fields.
+the server's own shape, less the
+[fields camy leaves out](#fields-camy-leaves-out).
+[`camy status --json`](reference/camy_status.md) gives you `approvals`,
+`inbox_counts`, `jobs`, `workspace`, `credits`, `run_meter` and `activity`;
+what is inside them is defined by the API, not by the CLI, except for the
+keys described here. `approvals` holds the same rows `camy approvals --json`
+prints (below), and counts what that command lists. `approvals` and `jobs`
+are `[]` when there are none and `null` only when they couldn't be read, so
+test for `null` before you count. `jobs` holds up to 20 of your active jobs.
+`workspace` keeps only `status`, `state` and `workspace_size`;
+[`camy vm status --json`](reference/camy_vm_status.md) has more. `credits`
+is described below. `run_meter` holds context and credit usage for a turn in
+progress, and is `null` unless a turn is currently live on your last chat on
+this profile. `activity` holds the server's counts of what Camy did in the
+last day, and is `null` when they can't be read. Treat the keys camy itself
+documents as stable, and treat a pass-through row as something that can gain
+fields.
 
 Four shapes are worth knowing because they are camy's own, not the server's:
 
@@ -178,6 +195,19 @@ card again before you decide. The human `camy approvals` table and
 `camy status --json` don't count as showing a row: an id only they
 printed, or that nothing printed, is answered as the action stands.
 
+### Fields camy leaves out
+
+camy.ai sends some fields that are only for its own use. Except in
+[`camy api`](#camy-api-the-escape-hatch), which prints the endpoint's own
+answer, camy takes them out of `--json`, `--jq`, `--template` and `--raw`. In
+`camy status` they include `instance_type` and `tier`: read `workspace_size`
+instead. In `camy jobs`, read `status`, not `state`. If a field your script
+read is gone and you need it, tell us at https://camy.ai/support.
+
+In listings such as `camy jobs` and `camy connectors`, an error that came from
+another service, as in `last_error`, is shortened to the part that is for you,
+and reads `it didn't answer` when nothing else is left.
+
 ### The error shape
 
 In machine mode an error is usually a single JSON line on **stderr**:
@@ -207,7 +237,7 @@ These five keys are always present:
 | --- | --- |
 | `code` | stable machine name: `usage`, `auth`, `checkpoint_pending`, `rate_limited`, `plan`, `unavailable`, `checkpoint_denied`, `runtime` |
 | `exit` | the process exit code, the same number your shell sees |
-| `message` | one sentence describing what happened. A server refusal camy has no name of its own for reads `HTTP <status>: <server sentence>` for most 4xx statuses (400, 422 and similar), the server's sentence alone for a 409, `not found: <sentence>` for a 404, and `blocked at the edge or forbidden: <sentence>` for a 403 camy can't read as a scope, key, plan, credit, account, region or app-only refusal (see [Troubleshooting](troubleshooting.md#common-situations)). A 5xx reads `camy.ai had a problem`, or the app's own sentence when a 502, 503 or 504 carries one, followed by `(request <id>)` when the server tagged the request |
+| `message` | one sentence describing what happened. A server refusal camy has no name of its own for reads `camy.ai couldn't do that: <server sentence> (code <status>)` for most 4xx statuses (400, 422 and similar), the server's sentence alone for a 409 and for a 403 that carries one, `not found: <sentence>` for a 404, and a sentence saying the request was blocked or forbidden for a 403 with no sentence from camy.ai (see [Troubleshooting](troubleshooting.md#common-situations)). A 5xx reads `camy.ai had a problem`, or the app's own sentence when a 502, 503 or 504 carries one, followed by `(request <id>)` when the server tagged the request |
 | `hint` | the single next thing to try, or `""` |
 | `request_id` | the server request id when a request happened, else `""` |
 
@@ -215,7 +245,7 @@ Two additions ride along when they apply:
 
 | Key | When it appears |
 | --- | --- |
-| `checkpoint_id` | on a checkpoint-pending error — hand it straight to [`camy approvals approve`](reference/camy_approvals_approve.md) |
+| `checkpoint_id` | on a checkpoint-pending error — hand it straight to [`camy approvals approve`](reference/camy_approvals_approve.md). Absent when the request changed since it was shown, and when an email is held for your tap ([exit 4](exit-codes.md#4--checkpoint-pending)) |
 | `title`, `details` (rows of `{"label","value"}`), `fixes` (rows of `{"cmd","note"}`) | when the error carries a diagnosis card |
 
 `hint` is the error's own one-line hint. On a card error it can carry
@@ -262,6 +292,7 @@ camy chat --json "summarize today" | jq -r 'select(.type=="final") | .text'
 | `retry` | `dropped_chars`, `attempt`, `reason` | the model restarted its answer; `dropped_chars` counts the characters of `token` text already sent that are now void. With `reason` `replace` (and no `attempt`), camy.ai corrected a reply it had already streamed, and the `token` events after it carry the corrected rest |
 | `resume_offer` | `chat_id`, `unsure`, and `held_until`, `stop_reason` and `ceiling_axis` when the server sends them | a turn in this chat was interrupted or held and can be resumed; `unsure` lists steps whose outcome is unknown. See below, and [An interrupted turn, offered back](chat.md#an-interrupted-turn-offered-back) |
 | `last_reply` | `chat_id`, `message_id`, `created_at`, `text` | `camy chat attach` found nothing running, so it read back the chat's latest reply. Absent when the newest message is still unanswered |
+| `warning` | `code` (`answer_cut_off` or `answer_parked`), `message` | camy.ai was restarted, or can't run the answer right now, and goes on with it by itself in a moment; camy is waiting. The rest arrives on this stream after a `start` event of its own. If it doesn't come, an `error` event with the same `code` ends the stream |
 | `warning` | `code` (`attachments_dropped`), `sent`, `accepted`, `message` | the server resolved fewer attachments than were sent, because an upload expired or was unknown; the agent never saw the rest. `sent` counts every attachment on the message, `--attach` files plus an automatic `stdin.txt`, and `accepted` is how many the server resolved |
 | `final` | `text` | the complete reply text |
 | `done` | `chat_id`, `turn_id`; `stopped`, `tier_requested`, `tier_effective`, `tier_reason`, `ai_notice` and `care` when they apply | the turn ended normally. `stopped: true` means you interrupted it. The three `tier_` fields say which tier ran, when camy.ai reports it. `ai_notice` is as on `start`. `care` is the crisis lines camy.ai attached to the reply, passed through as sent |
@@ -276,7 +307,8 @@ arguments [`camy approvals show`](reference/camy_approvals_show.md) prints.
 `choices` (rows of `{"id","label","description"}`) and `fields` (rows of
 `{"key","title","type","required"}`, plus `description` and `enum` when set)
 appear only when the card has them. Secrets in any of that text are
-redacted.
+redacted. An argument longer than 600 characters is cut here and ends
+`… (+N chars)`; `camy approvals show` prints it whole.
 
 A `checkpoint_replayed` event reports, once, a card of this chat whose own
 status is no longer `pending`, met when an attach re-checks the chat's
@@ -284,7 +316,7 @@ cards. It is never drawn and never ends the process with exit 4, and a card
 this process answered itself is never reported. A `status` of `executing`
 means an approved tool is still running: attach again for its outcome.
 
-An `action_confirmed` event is the server's frame, verbatim under `data`:
+An `action_confirmed` event carries the server's frame under `data`:
 `confirmed`, `resumed`, `executed` (`false` when the action did not run),
 `error` and `message`. Only a frame with `resumed: true` and a boolean
 `executed` is the outcome; an earlier one is the server's acknowledgement.
@@ -309,6 +341,7 @@ other value is a turn that reached another limit, headed
 
 A frame camy does not model is passed through as
 `{"type": "<frame type>", "data": {…}}` only when it names this turn's chat.
+Fields camy.ai sends for its own use are taken out of `data`.
 A new server event about your turn is never silent data loss, and one about
 another chat, or an account-wide notice that names no chat, never appears.
 Keepalive `ping` and `pong` frames never appear either, and another chat on
@@ -360,8 +393,9 @@ When it did not run:
 `checkpoint_cancelled`, or `checkpoint_uncorrelated` when results came back
 but none could be tied to this approval. Each of those exits 1.
 
-When the approval doesn't resume a turn at all, as with a connector write
-that ran inside the approve itself, there is nothing to stream:
+When the approval doesn't resume a turn at all, as with a write that ran
+inside the approve itself and that no chat waits on, there is nothing to
+stream:
 `approve --wait` prints one closing line, with the checkpoint's `status`,
 and exits 0.
 
@@ -371,9 +405,9 @@ and exits 0.
 
 A "did not resume" timeout writes no closing line. stdout simply ends after
 the last streamed event, the error object on stderr says
-`the turn did not resume within 2m0s of the approve`, and the process exits
-1. An attach that fails outright also ends with no closing line, only its
-error object. Check `$?` rather than rely on a closing line.
+`the turn did not resume within 2m0s of the approve`, and the exit code is 1.
+An attach that fails outright also ends with no closing line, only its error
+object. Check `$?` rather than rely on a closing line.
 
 There is no streaming variant of `camy status --watch`. It is interactive
 only and refuses under machine mode, telling you to poll `camy status --json`
@@ -398,11 +432,25 @@ The `error` event that ends a turn is its last event, except for
 | `age_required` | 2 | the account needs your month and year of birth before it can continue |
 | `age_ineligible`, `child_detected` | 3 | the account has been closed because Camy is available only to adults |
 | `age_check_unavailable` | 7 | camy.ai couldn't read the account's age record just now; try again |
-| `stream_dropped`, `turn_lost`, `interrupted`, `send_failed`, `attach_failed` | 1 | camy's own: the stream dropped, a `--temp` chat's turn was lost, the turn was interrupted, or the message or attach couldn't be sent |
+| `stream_dropped`, `turn_lost`, `interrupted`, `send_failed`, `attach_failed` | 1 | camy's own: the stream dropped, a `--temp` chat's turn was lost, the turn was interrupted, or the message or attach couldn't be sent or didn't reach camy.ai |
+| `delivery_unknown` | 1 | camy's own: the connection dropped, and it isn't known whether your message reached camy.ai |
+| `no_answer` | 1 | camy's own: camy.ai has your message, but no answer came; `camy chat attach` looks for it |
+| `answer_cut_off` | 1 | camy.ai restarted before the answer was finished, and the rest didn't come |
+| `answer_parked` | 1 | camy.ai can't run the answer right now, and it didn't start while camy waited |
 | any other code | 1 | a refusal the server coded some other way, passed through as it was sent |
 
 Some of those are not what they seem:
 
+- `answer_cut_off` and `answer_parked` end the stream with no `final` or
+  `done`, even when part of the answer came as `token` events. When camy.ai
+  says it goes on by itself, camy waits a short while, always under three
+  minutes, for the rest to start, and ends with this error if it doesn't.
+  When it names a time for its next try and that isn't soon, camy ends at
+  once. A `--temp` chat ends at once: nothing of it is kept to go on from.
+  Where the answer can be picked up, the hint in the error object says how.
+- `delivery_unknown` is the one to handle with care: look at the chat with
+  `camy chats show` before you send the message again. After `send_failed`
+  with `your message did not reach camy.ai` it is safe to send again.
 - `message_too_large` is only the server's own refusal. A message camy can
   measure as too big fails before the message is sent, as a usage error
   (exit 2). For a one-shot `camy chat` that is the top-level
@@ -459,11 +507,21 @@ See [`camy jobs`](reference/camy_jobs.md) and
 
 ### Commands with no machine output
 
-A few commands are text-only on purpose and accept `--json` without acting on
-it: the `camy help <topic>` pages and the success line from
-[`camy uninstall`](reference/camy_uninstall.md). Do not build a parser
-against those. An unknown help topic is a usage error, exit 2, with
-`Unknown help topic` in the message.
+[`camy canvas preview`](reference/camy_canvas_preview.md) accepts `--json` and
+prints nothing on stdout: it only opens a browser. Use its exit code.
+
+These two print an object of camy's own:
+
+- [`camy uninstall --json`](reference/camy_uninstall.md) prints
+  `{"ok": true, "removed": ["<path>", …], "clean": false}`. When your config
+  and state are removed too, `clean` is `true` if every stored key went with
+  them, and `keys_left` lists the profiles whose key is still stored.
+- [`camy canvas cat FILE --json`](reference/camy_canvas_cat.md) prints
+  `{"filename", "language", "bytes", "updated_at", "content"}`. Without
+  `--json` it prints the file itself.
+
+An unknown help topic is a usage error, exit 2, with `Unknown help topic` in
+the message.
 
 [`camy config get KEY --json`](reference/camy_config_get.md) prints an
 object, `{"key","value","origin"}`, since 1.0.6. Before that it printed the
@@ -506,8 +564,10 @@ NDJSON stream events: a streaming command — `camy chat`, and
 unchanged, so filter those with an external tool, as in the `camy chat`
 example under NDJSON for streams, above.
 
-A malformed expression or template is a usage error (exit 2). One that fails
-while running is a runtime error (exit 1).
+A malformed expression or template, or a jq function that doesn't exist, is a
+usage error (exit 2), found before the command does anything. One that fails
+while running is a runtime error (exit 1), and by then the command has done
+its work.
 
 Field names inside a server response are chosen by the API. Pin your
 expressions to the keys camy documents — the top-level keys of
@@ -528,8 +588,10 @@ camy api GET /v1/inbox --paginate
 ```
 
 `METHOD` and `PATH` are both required; a `PATH` without a leading `/` gets
-one. `METHOD` is GET, POST, PUT, PATCH or DELETE; any other word is a usage
-error (exit 2).
+one. A full address works as its path when it is on the server camy uses;
+any other address is refused (exit 2). Spaces and letters outside ASCII are
+encoded for you. `METHOD` is GET, POST, PUT, PATCH or DELETE; any other word
+is a usage error (exit 2).
 
 **Request bodies.** `--field k=v` is repeatable and builds a JSON object.
 Values are strings by default; a trailing colon on the key, `k:=v`, parses
@@ -584,19 +646,22 @@ A response body that is not JSON is printed as-is, after terminal escape
 sequences are stripped from it.
 
 camy reads an answer whole, up to 50MB. A single request over that prints
-nothing on stdout and exits 1 with `response from <path> exceeds the 50MB cap` and
-the hint `narrow the request (limit/cursor) — the CLI won't buffer more`.
-In a `--paginate` sweep, the rows already fetched are printed first as the
-`partial` object, then the error.
-An answer whose body stops arriving partway is a connection failure,
-`camy.ai unreachable: <error>`, exit 1, never a short or empty success.
-A write that ends that way may still have gone through.
+nothing on stdout and exits 1 with
+`response from <path> exceeds the 50MB cap` and the hint
+`narrow the request (limit/cursor) — the CLI won't buffer more`. In a
+`--paginate` sweep, the rows already fetched are printed first as the
+`partial` object, then the error. An answer whose body stops arriving
+partway is a connection failure, `camy.ai unreachable: <reason>`, exit 1,
+never a short or empty success. A write that ends that way may still have
+gone through. A change answered by a web page that isn't camy.ai's, such as
+a hotel network's sign-in page, exits 1 with
+`that reply didn't come from Camy`.
 
 ## Non-interactive runs
 
 ### `--no-input`
 
-`--no-input` promises that nothing will block on a terminal. It has three
+`--no-input` promises that nothing will block on a terminal. It has four
 different outcomes, by design:
 
 - **An approval fails closed with exit 4.** The turn stops, nothing runs, and
@@ -612,6 +677,12 @@ different outcomes, by design:
 - **Every other prompt exits 2.** A destructive-action confirmation, or
   [`camy config edit`](reference/camy_config_edit.md), becomes a usage error
   naming what to pass instead.
+- **A missing permission exits 3.** At a terminal, a command that needs a
+  permission your key lacks can ask for it once in your browser. With
+  `--no-input`, without a terminal, under `--json`, `--jq` or `--template`,
+  and with a key from `CAMY_API_KEY`, it never asks: it names the permission
+  and how to add it. `camy vm exec` exits 255 here, as for all its own
+  failures.
 
 `--json` fails closed on approvals on its own, even in a real terminal. So
 does any run with no controlling terminal. Approval prompts read `/dev/tty`
@@ -632,7 +703,13 @@ outright; use `CAMY_API_KEY` for headless authentication.
 `-f` / `--force` skips the `y/N` confirmation camy asks before a destructive
 action it is about to take itself — cancelling a job, revoking a key,
 deleting a schedule, sending an inbox reply Camy drafted. It has no effect
-on approvals: it will not approve a checkpoint.
+on approvals: it will not approve a checkpoint, and an email it sends still
+waits for your tap in Camy.
+
+Answering anything but `y` or `yes` to that question does nothing and exits 8.
+With nobody to ask and no `--force`, the command exits 2. A few commands ask
+in their own way: a no to `camy vm logout-everywhere` exits 2, and a no to
+`camy connectors review` leaves the changed tools off and exits 0.
 
 A few irreversible operations sit above `--force`, notably
 [`camy uninstall`](reference/camy_uninstall.md) and
@@ -716,10 +793,20 @@ script that tested the old ones:
 1.0.7 exits 1 where a command ran but didn't do its work and exited 0
 before, such as `camy canvas domain verify` before the record is seen, and
 2 for a flag value outside its list, before anything is sent.
-[Exit codes](exit-codes.md) lists each case.
+
+1.0.9 moves these. [Exit codes](exit-codes.md) lists each case:
+
+- Answering no to a `[y/N]` question exits 8, not 2.
+- An email you send from the terminal is held for your tap in Camy, and the
+  command exits 4, with no `checkpoint_id`.
+- `camy vm stop` exits 7 when the workspace wasn't stopped, and a command
+  whose output couldn't be written exits 1. Both exited 0.
+- `camy chat attach` exits 8 only when the turn ended at the no, as
+  `camy chat` does.
+- A word given to a command that takes none exits 2; it used to be ignored.
 
 Exit 5 is worth handling explicitly. camy already retries a rate-limited GET
-up to four times, honoring `Retry-After` — on the wrapped commands, not on
+a few times, honoring `Retry-After` — on the wrapped commands, not on
 `camy api`, which sends exactly one request. A 5 from a wrapped GET means
 those retries were spent, or that the server asked for a wait longer than
 two minutes, which camy never sits through: the hint names that wait, as in
@@ -750,8 +837,11 @@ fi
 ```
 
 [`camy status`](reference/camy_status.md) treats "every fetch failed" as a
-hard error (exit 1), not as a calm empty result, so an unreachable API can
-never render as "nothing waiting".
+hard error, not as a calm empty result, so an unreachable API can never
+render as "nothing waiting". It exits 1 when camy.ai can't be reached, and
+with the code of camy.ai's own answer when there is one, such as 5 for a rate
+limit. When only the approvals couldn't be read, `approvals` is `null` and
+`length` counts it as 0, so check for `null` if that matters to your script.
 
 ### A nightly inbox digest
 
@@ -801,7 +891,9 @@ It wins over the OS keychain and the fallback file, and camy never writes it
 anywhere. Four cautions:
 
 - Keep it in your CI provider's secret store, never in a checked-in file or a
-  shell rc. Mint a key scoped to what the job actually needs.
+  shell rc. Mint a key scoped to what the job actually needs. The key a plain
+  `camy auth login` stores reads and chats only, so a job that changes
+  something needs a key with that permission.
 - If you set `CAMY_API_KEY` **and** name a profile with `--profile` or
   `CAMY_PROFILE`, the environment key silently replaces that profile's own
   key. In human mode camy prints one note to stderr the first time this
@@ -846,9 +938,10 @@ message. Otherwise stdin counts as empty, so a script that runs
 data is there, `git diff | camy chat` reads to the end.
 
 With a message, stdin is appended after a separator; with no message, stdin
-*is* the message. If both end up empty, that is a usage error. When the text
-came from somewhere else, pass it after `--` so a leading dash can never be
-read as a flag:
+*is* the message. If both end up empty, that is a usage error, and so is a
+binary file on stdin (`what you piped in isn't text`): send it with
+`--attach FILE`. When the text came from somewhere else, pass it after `--`
+so a leading dash can never be read as a flag:
 
 ```bash
 camy chat -- "$UNTRUSTED"

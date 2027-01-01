@@ -58,7 +58,8 @@ camy jobs search "invoice"       one job by the words you set it up with
 
 * [camy](camy.md)	 - Camy in your terminal — the same agent, memory, and cloud computer you run at camy.ai
 * [camy jobs cancel](camy_jobs_cancel.md)	 - Cancel a job (its schedule too)
-* [camy jobs run-now](camy_jobs_run-now.md)	 - Pull the next fire to now
+* [camy jobs resume](camy_jobs_resume.md)	 - Start a paused or stopped job again
+* [camy jobs run-now](camy_jobs_run-now.md)	 - Run a job now instead of at its next time
 * [camy jobs search](camy_jobs_search.md)	 - Find a job by what you asked for
 * [camy jobs show](camy_jobs_show.md)	 - One job + its firing history
 

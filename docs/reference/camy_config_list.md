@@ -6,6 +6,12 @@ Effective values, defaults included
 camy config list [flags]
 ```
 
+### Examples
+
+```
+camy config list
+```
+
 ### Options
 
 ```

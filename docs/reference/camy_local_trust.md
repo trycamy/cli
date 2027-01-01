@@ -1,6 +1,12 @@
 ## camy local trust
 
-Pre-approved commands for this project (auto-run without a prompt)
+Commands Camy may run in this project without asking
+
+### Examples
+
+```
+camy local trust
+```
 
 ### Options
 
@@ -40,9 +46,9 @@ Pre-approved commands for this project (auto-run without a prompt)
 ### SEE ALSO
 
 * [camy local](camy_local.md)	 - what Camy may touch on THIS machine
-* [camy local trust add](camy_local_trust_add.md)	 - Trust a command in this project — it auto-runs with no prompt
-* [camy local trust add-path](camy_local_trust_add-path.md)	 - Trust a write_file target path (held for a future write carve-out)
+* [camy local trust add](camy_local_trust_add.md)	 - Let Camy run a command in this project without asking
+* [camy local trust add-path](camy_local_trust_add-path.md)	 - Note a file path for this project; Camy still asks before each change
 * [camy local trust list](camy_local_trust_list.md)	 - Show this project's trusted commands and paths
 * [camy local trust remove](camy_local_trust_remove.md)	 - Revoke a trusted command
-* [camy local trust remove-path](camy_local_trust_remove-path.md)	 - Revoke a trusted path
+* [camy local trust remove-path](camy_local_trust_remove-path.md)	 - Forget a noted path
 

@@ -1,9 +1,15 @@
 ## camy connectors list
 
-Every connection, one vocabulary
+Every connection, and how it's doing
 
 ```
 camy connectors list [flags]
+```
+
+### Examples
+
+```
+camy connectors list
 ```
 
 ### Options

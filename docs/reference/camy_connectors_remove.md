@@ -6,6 +6,12 @@ Remove a connection
 camy connectors remove NAME [flags]
 ```
 
+### Examples
+
+```
+camy connectors remove slack
+```
+
 ### Options
 
 ```

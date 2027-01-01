@@ -9,6 +9,363 @@ change to either that is not backward compatible bumps the major version.
 Each GitHub Release on this repository carries the same notes as its section
 below, plus the signed checksums for that version.
 
+## 1.0.9 — 2027-01-01
+
+**Downloads:** `curl -fsSL https://camy.ai/cli/install.sh | sh` · `brew tap
+trycamy/tap && brew install camy` · `npm install -g @camy/cli` · `uv tool
+install camy` · Camy for Mac: `Camy_1.0.9_darwin.zip` among the release's
+assets. See [Installation](docs/installation.md).
+
+A new sign-in from the terminal now gives a key that reads and chats. The
+first time a command needs more, such as sending mail, camy asks you in your
+browser, once for each permission. A folder you give a linked computer now
+waits until someone at that computer says yes, and the folders you gave before
+wait too: run `camy device` there once after you update. In the full-screen
+app, a tall approval card takes a yes only after you have seen its end, and a
+card that opens while you type no longer takes your keys.
+
+If you script camy, check three things first: `camy calls --json` and `camy
+runs --json` now print an array, a no to most `[y/N]` questions exits 8, and
+the key from a new sign-in can't send or change things until it has the
+permission. The rest is under Compatibility.
+
+**Compatibility**
+
+Linked computers
+
+- **If you have a linked computer, run `camy device` in a terminal on it after
+  you update.** Every folder and permission you gave it before (a grant) now
+  waits for a yes there, and Camy can't use one until you answer, from the
+  next time the background agent starts. On each card, `y` allows it, `n`
+  removes it, and Enter leaves it waiting. New grants wait the same way. No
+  flag answers for you. A yes covers what its card said; camy asks again if
+  the grant later gets wider. See [Say yes to a grant on this
+  Mac](docs/device.md#say-yes-to-a-grant-on-this-mac).
+- `camy device` on its own now asks about the grants that wait (was: always
+  printed help). With none waiting it prints help as before. It exits 2 when
+  grants wait and it can't ask: with no terminal, or with `--json`, `--jq`,
+  `--template` or `--no-input`.
+- `camy device scope add` now draws that card and asks. With `--no-input` or
+  no terminal it adds the grant and says it is waiting, and with `--json` the
+  grant it prints has `"waiting": true`. These exit 0 once the grant is added,
+  so a script that counts on the folder needs a person to run `camy device`
+  once. With a key from a new sign-in, adding or removing a grant needs a
+  permission first: a terminal asks in your browser, and a script is refused
+  with exit 3. See [Grant and remove
+  scopes](docs/device.md#grant-and-remove-scopes).
+- `camy device status --json` and `camy device scope list --json` now include
+  the grants that wait, each with `"waiting": true`. Skip those rows if you
+  read the list as what Camy can touch.
+- When you link a computer as you sign in and say yes to its first folder,
+  camy now asks once more in your browser, because the new key needs a
+  permission to add it. That yes also counts as this computer's.
+
+Sign-in and keys
+
+- `camy auth login` now gives this terminal a key that reads and chats, with
+  fewer permissions (scopes) than before. Updating changes no key: the one you
+  have keeps its permissions and can still send, change and run things without
+  asking. Run `camy auth login` to swap it for the narrower one. If a script
+  uses this terminal's stored key, sign in with the permissions it needs, such
+  as `camy auth login --scopes +mail:write`, or its commands will be refused
+  with exit 3 (255 for `camy vm exec`). `camy keys` needs a permission too,
+  although it only lists. Keys from `CAMY_API_KEY` or `--with-key` don't
+  change. See [Scopes](docs/authentication.md#scopes).
+- The words for a key that lacks a permission changed (was: `this key lacks a
+  required scope`). They now say what the key can do and what is needed, such
+  as `this key can read and chat — sending mail needs mail:write`. The exit
+  code is still 3, and the `--json` error `code` is still `auth`.
+- `camy auth login --scopes +x,-y` now starts from the permissions this
+  terminal already has (was: from the default set), so one you added earlier
+  stays. `camy auth login --code` now also gives the narrower key. See
+  [Signing in again](docs/authentication.md#signing-in-again).
+- `camy auth status` and `camy doctor` now say what a new sign-in's key can do
+  in words, such as `reads and chats` (was: a count of scopes). A key from
+  before still shows its count, with a line that says it can write without
+  asking. In `camy auth status`, `source:` reads `OS keychain`, `a private
+  file` or `CAMY_API_KEY` (was: `profile <name>` or `env`). In `--json`,
+  `missing_scopes` lists `workspace:exec`, the permission to run commands on
+  your cloud computer, for a key from a plain sign-in. That is normal.
+- `camy vm shell` may now ask for a code from your authenticator or your email
+  before it opens. If the connection of such a shell drops, run it again; it
+  doesn't reconnect. With `--no-input` it exits 3 when a code is needed. See
+  [`camy vm shell`](docs/workspace.md#camy-vm-shell).
+- `camy keys` now leaves expired keys out of its list and counts them, as in
+  `3 keys · 9 expired not shown`; `camy keys --all` lists them. `--json` still
+  has every key.
+
+`--json` output
+
+- `camy calls --json` and `camy runs --json` now print an array of rows (was:
+  one object with the rows under `items`). Read `.[]` in place of `.items[]`,
+  or add `--raw` to get the object as before. The `search` commands under them
+  are unchanged. See [Listings, single things, and
+  ids](docs/scripting.md#listings-single-things-and-ids).
+- `--json` output now has only the fields meant for scripts, and `--raw` the
+  same (was: rows passed through field for field). Internal ids and server
+  details are gone from `camy jobs`, `camy vm`, `camy status` and other
+  listings; in `camy jobs`, read `status`. If a script reads a field that is
+  now missing, see [Fields camy leaves
+  out](docs/scripting.md#fields-camy-leaves-out).
+- `camy chat --json` and `camy chat attach --json` events no longer carry
+  internal measurements.
+- `error` events in that stream have four new `code` values, each with exit 1:
+  `delivery_unknown`, `no_answer`, `answer_cut_off` and `answer_parked`. See
+  [NDJSON for streams](docs/scripting.md#ndjson-for-streams).
+- `camy status --json` now prints `[]` for `approvals` or `jobs` when there
+  are none, and `null` only when they couldn't be read (was: `null` could mean
+  either).
+- `camy canvas cat`, `camy uninstall` and the commands that open a link in
+  your browser (`--web`, `camy canvas open`) now print JSON under `--json`
+  (was: the file's bytes, plain lines, or the bare link).
+- `camy jobs cancel` on a job that had already finished now says so and prints
+  `"cancelled": false` with the job's `status` (was: always `"cancelled":
+  true`). It still exits 0.
+- `camy schedule`, its `--json` too, now also lists routines you made another
+  way that run on a schedule. `camy schedule delete` exits 2 for one; `camy
+  schedule pause` stops it.
+- The `message` text inside a JSON error changed in places: `HTTP 422: …` is
+  now `camy.ai couldn't do that: … (code 422)`. The fields, the `code` names
+  and the exit numbers are the same.
+- `camy config list --json` has one more row, `theme`, after `color`. The
+  printed output of `camy config list`, `camy alias`, `camy profile`, `camy
+  ledger` and `camy mode` is now indented by two spaces; `camy mode` prints
+  its next steps on lines of their own, and an empty `camy ledger` says so on
+  stdout (was: stderr). Use `--json` if a script reads these.
+
+Exit codes
+
+- Answering no when one of these commands asks `[y/N]` now exits 8 with
+  `nothing done`, and the `--json` error `code` is `checkpoint_denied` (was:
+  exit 2, `cancelled`): `camy jobs cancel`, `camy schedule delete`, `camy
+  tasks rm`, `camy keys revoke` and `rotate`, the `camy canvas` commands that
+  ask, `camy chats prune`, `camy device scope remove`, `camy feed act`, `camy
+  inbox send`, `camy inbox reply --send`, `camy connectors remove` and `camy
+  vm stop`. With nobody to ask and no `--force` it is still exit 2, and a no
+  to `camy vm logout-everywhere` still exits 2. See [8 — checkpoint
+  denied](docs/exit-codes.md#8--checkpoint-denied).
+- A command whose output can't be written, as on a full disk, now exits 1 and
+  says so on stderr (was: most exited 0). `| head` is still fine.
+- An extra word after a command is now refused with exit 2 (was: ignored). For
+  example, `camy chat attach ch_1234` joined your last chat, not `ch_1234`;
+  use `camy chat attach --chat ch_1234`.
+- `camy vm stop` now exits 7 with the reason when it couldn't stop your cloud
+  computer, and says `already stopped` when it was (was: the same line and
+  exit 0 either way). It no longer asks first when your cloud computer is
+  stopped, starting, being set up or changing size. See [`camy vm
+  stop`](docs/workspace.md#camy-vm-stop).
+- `camy connectors remove` now asks `remove <name>? [y/N]` first (was: removed
+  at once). `--force` skips the question; with `--no-input` or no terminal it
+  exits 2.
+- When an email needs you to press Send in the Camy app or at camy.ai, `camy
+  inbox send` and `camy inbox reply --send` now exit 4 and say where (was:
+  shown as a refusal). See [Sending new mail](docs/inbox.md#sending-new-mail).
+- `camy inbox reply --send --at` is now refused with exit 3 before a reply is
+  drafted: only the Camy app or camy.ai can schedule a reply (was: drafted
+  first, then refused).
+- An answer that was cut short is now followed to its end when it goes on. If
+  the rest doesn't come, `camy chat` exits 1 and says how to get it (was: the
+  cut answer could end the turn as if it were whole).
+- `camy chat attach` now exits 8 only when your no ended the turn (was: also
+  when the turn went on after it). For a full chat id that doesn't exist it
+  exits 1 (was: `nothing running`, exit 0); a short id that matches no chat is
+  still exit 2.
+- A binary file piped into `camy chat` is now refused with exit 2 (was: sent
+  as text with its bytes replaced). `camy chat --attach FILE` sends a file as
+  it is.
+- `camy connectors review` now exits 1 when it couldn't read all of the
+  connection's tools (was: exit 0).
+- `camy feed act` and `camy feed dismiss` now exit 1 when camy.ai did not
+  carry the press out, such as a reject that lost to an approve on another
+  screen (was: `✓`, exit 0).
+- `camy doctor` now fails its `keychain` row, with exit 1, when the keychain
+  doesn't answer (was: it waited). With `CAMY_API_KEY` set that is a warning,
+  and the other checks go on. Its `terminal` row is a note, with `"note":
+  true` in `--json` (was: a warning). See [Start with `camy
+  doctor`](docs/troubleshooting.md#start-with-camy-doctor).
+- When nothing could be read, `camy status` now exits with camy.ai's own
+  error, such as 5 for a rate limit (was: `can't reach`, exit 1).
+- `camy schedule pause`, `resume` and `delete` now exit 2 for the schedule
+  that belongs to a job; use `camy jobs`. See [Pausing, resuming, and
+  deleting](docs/automation.md#pausing-resuming-and-deleting).
+- Refused with exit 2 where camy used to go on: `camy profile use` with a
+  profile this computer doesn't have (sign in first with `camy auth login
+  --profile NAME`), `camy connectors add` with the name of a built-in app such
+  as `github`, `camy canvas sites rm` with a name you don't have, and `camy
+  tasks add ""`.
+- On a network that needs its own sign-in, such as hotel Wi-Fi, a change now
+  exits 1 with `that reply didn't come from Camy` (was: could be reported as
+  done).
+- `camy config set`, `config unset`, `alias set` and `alias rm` now exit 2 for
+  a typing mistake and 1 when the file can't be read or written (was: one code
+  for both). An alias name with a space, and some profile names, are refused;
+  if your profile's name is refused, sign in under a plain one with `camy auth
+  login --profile NAME`.
+- `-o -` on `camy download` and `camy canvas export` now prints the file to
+  standard output, for a pipe or a file (was: saved a file named `-`). On a
+  terminal, or with `--json`, it exits 2.
+
+Commands Camy runs on your computer
+
+- A saved "always allow" may ask once more after you update, and again when
+  the files behind the command change; a yes keeps it. Some commands now have
+  no "always" and ask every time, and `camy local trust add` exits 2 for them.
+  See [Trust](docs/local-bridge.md#trust).
+- Some git commands that read files now ask first. With `--no-input`, a read
+  that asks stops the turn with exit 4. See [What the agent can
+  touch](docs/local-bridge.md#what-the-agent-can-touch).
+- One yes to `aws`, `gh` or `gcloud` reads now covers fewer commands; others
+  ask each time.
+- camy now checks commands started through a package runner, such as `npx`,
+  more closely, so some are refused. See [The destructive-command
+  guard](docs/local-bridge.md#the-destructive-command-guard).
+- Some scripts that change a project's git setup now fail in the sandbox, and
+  Camy can offer to run them outside. If `git push -u` says it couldn't save
+  the upstream, run `git branch -u origin/<branch>` by itself. See [The
+  boundary, and the
+  sandbox](docs/local-bridge.md#the-boundary-and-the-sandbox).
+- Only you can run `camy device` and the `camy local trust` commands that
+  change what runs without asking.
+
+The full-screen app
+
+- On an approval card too tall for the screen, you can now say yes only after
+  its last line has been on screen. The hint counts the lines left. `N` says
+  no, and Esc leaves the card waiting, without reading to the end. See [The
+  approval card](docs/approvals.md#the-approval-card).
+- A card that opens while you are typing no longer takes your keys as its
+  answer. Your keys stay with the message and Tab gives them to the card. A
+  new card ignores Enter and Esc for a moment. See [When a card opens while
+  you type](docs/approvals.md#when-a-card-opens-while-you-type).
+- At a yes-or-no card, a line that starts with `/` is now a command: one that
+  only reads runs at once, any other waits its turn, and the card stays. A
+  mistyped yes such as `yy` sends nothing (was: both were taken as a no).
+
+The installer and schedules
+
+- The install script now stops, with nothing installed or replaced, on a Mac
+  older than macOS 13, when the downloaded `camy` can't run on this computer,
+  and when the install folder already holds a folder named `camy` (was: it
+  installed anyway). See [The one-line
+  installer](docs/installation.md#the-one-line-installer).
+- A new schedule made without `--tz` now uses this computer's time zone when
+  your account's is UTC, which is also what an account with none set says
+  (was: UTC). If you want UTC, pass `--tz UTC`.
+
+What camy sends
+
+- While you link a computer, camy now tells camy.ai which of these folders
+  exist in your home: Documents, Desktop, Developer, Projects, Code, Sites and
+  iCloud Drive, so the approval page offers only those. It doesn't open or
+  list them. A linked computer also tells camy.ai where your home folder is,
+  as before, and now which of the folders you allowed, or of those seven when
+  a grant names one, are missing. See [What this Mac tells Camy about its
+  folders](docs/device.md#what-this-mac-tells-camy-about-its-folders).
+- On macOS and Linux, camy's requests now include your system and processor
+  type, such as `(macOS 27.0; arm64)`, so a security email can say which
+  computer signed in. Signing in and linking send your computer's name, as
+  before, and so does asking for a permission.
+
+**New**
+
+- At a terminal, a command that needs a permission your key lacks now asks for
+  it in your browser and then carries on by itself. camy prints a code and a
+  link, as sign-in does, and waits. When you allow it, the permission lasts as
+  long as the key. If you turn it down the command exits 8, and if nobody
+  answers in 10 minutes it exits 1 (`camy vm exec` exits 255 in both cases);
+  nothing is sent either way. In the full-screen app, in a script, with
+  `--json` or `--no-input`, and with a key from `CAMY_API_KEY` or
+  `--with-key`, camy refuses the command and names the permission instead. See
+  [When a command needs another
+  permission](docs/authentication.md#when-a-command-needs-another-permission).
+- `camy device resume` clears a `camy stop` on this computer, so Camy can run
+  here again (was: only `camy device install` did, which needs Camy for Mac).
+  It doesn't start the background agent by itself. `camy stop` and `camy
+  device status` now say when a computer is stopped and name the command. See
+  [Stop it now](docs/device.md#stop-it-now).
+- `camy jobs resume ID` starts a stopped or paused job again. See [Cancelling
+  and re-firing](docs/automation.md#cancelling-and-re-firing).
+- camy now wears the theme you picked in the Camy app, your own accent color
+  included. A change made there usually shows on the next command. `camy
+  config set theme forest` keeps one named theme, and `camy config set theme
+  app` follows the Camy app again. Green, amber, red and the approval card's
+  gold never change. See [Themes](docs/terminal.md#themes).
+- `camy update` can now say `can't confirm that's the newest release`, with
+  the day the release channel last checked in, and `--json` gains
+  `channel_current` and `channel_checked`. The update still goes ahead. See
+  [Is this the newest
+  release?](docs/verifying-releases.md#is-this-the-newest-release).
+- `camy calls show ID` opens one call: who, when, how long, the summary and
+  what was said. Each call in `camy calls` now has an id, and `--offset`
+  reaches the later pages. See [Your call
+  history](docs/chat.md#your-call-history).
+- `-o` on `camy download` and `camy canvas export` now takes a folder, which
+  gets the file under its own name.
+- `camy inbox --more` shows the next page. `camy inbox snooze --until` and
+  `camy inbox send --at` also take times in words, such as `tomorrow`, `mon
+  9:00` or `jan 5 14:30`. See [Times for `--until` and
+  `--at`](docs/inbox.md#times-for---until-and---at).
+- On a feed card that asks a question, `camy feed show` now numbers the
+  answers and `camy feed act ID 2` presses the second. See [Acting on a
+  card](docs/inbox.md#acting-on-a-card).
+- `camy legal` prints where the terms and the privacy policy are, and `camy
+  local` on its own says what Camy may touch in this folder.
+- On a linked computer, one line after a command says when grants are waiting
+  for your OK there.
+
+**Improvements**
+
+- When the connection has dropped as you send a message, camy now notices,
+  reconnects and picks up the answer, or sends the message again. If it can't,
+  it exits 1 and says what it knows. After a reconnect, `camy chat attach` and
+  the full-screen app show the rest of the answer, and `camy chat` stays for
+  the reply that follows a card you answered. See [When the connection drops
+  or camy.ai
+  restarts](docs/chat.md#when-the-connection-drops-or-camyai-restarts).
+- An answer to a card that never reached camy.ai draws the card again, and a
+  card answered on your phone or the web now closes here with a line that says
+  how.
+- The full-screen app now opens at once and stays open without a connection. A
+  message camy.ai did not take goes back to the box, Esc keeps your draft for
+  ↑, and `/approvals` shows what each request asks.
+- Approval cards now show more exactly what you are approving.
+- The steps of a turn now read as words, such as `Searching your emails for
+  “invoice”`. `--json` events keep the tool names.
+- `camy inbox show` keeps an email's paragraphs and lists, and numbers its
+  links under `LINKS` with the site each one goes to.
+- When an email was archived, marked or restored in Camy only, camy now says
+  that no mailbox was changed, and `--json` rows gain `provider_synced`.
+- `camy vm status` shows the state and your plan's size, and `camy vm exec`
+  says what starting a stopped cloud computer costs before it starts it.
+- Changing a setting with `camy config set`, `camy profile use` or `camy alias
+  set` now changes only that line, so your comments in `config.toml` stay.
+  With a mistake in `config.toml`, `camy crisis`, `camy stop`, `camy help` and
+  `camy config edit` now run, after a line that says so (was: every command
+  stopped). See [Changing a setting keeps your
+  comments](docs/configuration.md#changing-a-setting-keeps-your-comments).
+- A bad `--jq` or `--template` is now refused before the command does
+  anything.
+- `camy update` now says why it stopped when the new version didn't pass its
+  check, and whether your old version is back in place (was: exit 1 with no
+  message).
+- The install script now says when another `camy` still answers first on your
+  `PATH`, and how to remove it, and on macOS with bash it no longer creates a
+  `~/.bash_profile` that stops `~/.profile` from loading.
+- `camy uninstall` now removes every profile's key when you say yes to
+  removing config and state.
+- A command Camy is running in the foreground on your computer now ends when
+  you close the window or end camy. Background jobs go on.
+- When you sign in with a different account from the one this computer is
+  linked to, Camy can now work with your files and run commands in `camy chat`
+  (was: it couldn't, and nothing said so).
+- A light terminal on a Mac now gets the light colors without `--ground`.
+- Some commands Camy refused by mistake now run.
+
+**Security**
+
+- Hardens what Camy may do on your computer and what camy prints. A few
+  commands that ran on their own now ask first. Updating is recommended.
+
 ## 1.0.8 — 2026-12-23
 
 **Downloads:** `curl -fsSL https://camy.ai/cli/install.sh | sh` · `brew tap

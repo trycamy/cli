@@ -6,6 +6,12 @@ Resume a paused schedule
 camy schedule resume ID [flags]
 ```
 
+### Examples
+
+```
+camy schedule resume sc_31c0
+```
+
 ### Options
 
 ```

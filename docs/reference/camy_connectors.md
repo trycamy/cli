@@ -6,6 +6,12 @@ Your connections — accounts, servers, and what each may do
 camy connectors [flags]
 ```
 
+### Examples
+
+```
+camy connectors
+```
+
 ### Options
 
 ```
@@ -46,7 +52,7 @@ camy connectors [flags]
 * [camy](camy.md)	 - Camy in your terminal — the same agent, memory, and cloud computer you run at camy.ai
 * [camy connectors add](camy_connectors_add.md)	 - Add a connection
 * [camy connectors check](camy_connectors_check.md)	 - Check a connection now
-* [camy connectors list](camy_connectors_list.md)	 - Every connection, one vocabulary
+* [camy connectors list](camy_connectors_list.md)	 - Every connection, and how it's doing
 * [camy connectors pause](camy_connectors_pause.md)	 - Pause a connection — nothing runs, rules are kept
 * [camy connectors remove](camy_connectors_remove.md)	 - Remove a connection
 * [camy connectors resume](camy_connectors_resume.md)	 - Resume a paused connection

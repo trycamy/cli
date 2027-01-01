@@ -1,9 +1,15 @@
 ## camy canvas snapshots
 
-Checkpoints of this canvas, newest first
+Snapshots of this canvas, newest first
 
 ```
 camy canvas snapshots [flags]
+```
+
+### Examples
+
+```
+camy canvas snapshots
 ```
 
 ### Options

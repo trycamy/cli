@@ -1,6 +1,6 @@
 ## camy approvals answer
 
-Answer a question/choice/form checkpoint — --wait streams the resumed turn here
+Answer a question Camy stopped to ask
 
 ```
 camy approvals answer ID TEXT... [flags]
@@ -18,7 +18,7 @@ camy approvals answer ID TEXT... [flags]
 ```
       --chat string   chat to attach with --wait
   -h, --help          help for answer
-      --wait          attach and stream the resumed turn to completion
+      --wait          stay, and show what Camy does next
 ```
 
 ### Options inherited from parent commands

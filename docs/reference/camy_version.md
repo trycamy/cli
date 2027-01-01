@@ -6,6 +6,12 @@ Print version
 camy version [flags]
 ```
 
+### Examples
+
+```
+camy version
+```
+
 ### Options
 
 ```

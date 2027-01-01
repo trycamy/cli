@@ -1,16 +1,21 @@
 ## camy vm shell
 
-A live PTY on your workspace — resize and all
+Open a shell on your workspace
 
 ### Synopsis
 
 A live PTY on your running workspace (the terminal never starts it — camy vm
-start does). Needs a key with the workspace:exec scope, which camy auth login's
-key carries; one minted before that scope existed is refused (exit 3) until
-you sign in again.
+start does). Needs your OK once, in the browser, to run commands on Camy
+Computer, and then a code from you each time a shell opens.
 
 ```
 camy vm shell [flags]
+```
+
+### Examples
+
+```
+camy vm shell
 ```
 
 ### Options

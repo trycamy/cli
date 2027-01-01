@@ -1,9 +1,15 @@
 ## camy canvas snapshot
 
-Checkpoint the canvas as it stands
+Save a snapshot of the canvas as it stands
 
 ```
 camy canvas snapshot [LABEL] [flags]
+```
+
+### Examples
+
+```
+camy canvas snapshot "before the new menu"
 ```
 
 ### Options

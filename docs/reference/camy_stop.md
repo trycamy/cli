@@ -6,6 +6,12 @@ stop the resident agent, now
 camy stop [flags]
 ```
 
+### Examples
+
+```
+camy stop
+```
+
 ### Options
 
 ```

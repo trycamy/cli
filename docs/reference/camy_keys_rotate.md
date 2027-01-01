@@ -1,9 +1,15 @@
 ## camy keys rotate
 
-Rotate a key (new fullKey shown once)
+Swap a key for a new one, shown once
 
 ```
 camy keys rotate ID [flags]
+```
+
+### Examples
+
+```
+camy keys rotate ky_007a
 ```
 
 ### Options

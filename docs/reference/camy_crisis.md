@@ -6,6 +6,12 @@ Crisis lines
 camy crisis [flags]
 ```
 
+### Examples
+
+```
+camy crisis
+```
+
 ### Options
 
 ```

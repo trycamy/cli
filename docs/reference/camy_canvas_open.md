@@ -6,6 +6,12 @@ Open this chat's canvas at camy.ai
 camy canvas open [flags]
 ```
 
+### Examples
+
+```
+camy canvas open
+```
+
 ### Options
 
 ```

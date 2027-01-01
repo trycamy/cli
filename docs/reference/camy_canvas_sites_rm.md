@@ -6,6 +6,12 @@ Unpublish a site — the URL stops serving
 camy canvas sites rm NAME [flags]
 ```
 
+### Examples
+
+```
+camy canvas sites rm my-site
+```
+
 ### Options
 
 ```

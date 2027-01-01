@@ -1,6 +1,6 @@
 ## camy webhooks trigger
 
-Synchronous test delivery through the real path
+Send a test event now
 
 ```
 camy webhooks trigger ID [flags]
@@ -49,5 +49,5 @@ camy webhooks trigger ID [flags]
 
 ### SEE ALSO
 
-* [camy webhooks](camy_webhooks.md)	 - Endpoints, deliveries, synthetic triggers, dead-letter replay
+* [camy webhooks](camy_webhooks.md)	 - Send events to a server of yours: addresses, deliveries, retries
 

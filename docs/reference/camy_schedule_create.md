@@ -1,6 +1,6 @@
 ## camy schedule create
 
-Fire an instruction on a schedule
+Have Camy do something on a schedule
 
 ```
 camy schedule create WHEN --run INSTRUCTION [flags]
@@ -19,8 +19,8 @@ camy schedule create WHEN --run INSTRUCTION [flags]
       --channels string   where each run's result is delivered, comma-separated: thread,inbox,email,push,user_email (default "thread,email")
       --dry-run           print the parsed structure instead of creating
   -h, --help              help for create
-      --run string        the instruction to fire
-      --tz string         IANA timezone (default: this machine)
+      --run string        what Camy should do
+      --tz string         time zone, such as America/Chicago (default: your account's, or this computer's while that is not set)
 ```
 
 ### Options inherited from parent commands

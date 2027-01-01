@@ -1,6 +1,6 @@
 ## camy inbox reply
 
-Print the grounded draft; --send queues it with an undo window
+Print the grounded draft; --send puts it up for your tap in Camy
 
 ```
 camy inbox reply ID [flags]
@@ -11,18 +11,17 @@ camy inbox reply ID [flags]
 ```
   camy inbox reply em_7f31              # draft only, never sends
   camy inbox reply em_7f31 --edit --send
-  camy inbox undo ob_31f2               # inside the undo window
 ```
 
 ### Options
 
 ```
-      --at string     schedule the reply instead of the 30s window (needs --send)
+      --at string     when to send it, with --send (only the Camy app or camy.ai can do this)
       --body string   reply text (skips the AI draft)
       --edit          open the draft in $EDITOR first
   -h, --help          help for reply
       --no-wait       don't linger after queueing (send path identical)
-      --send          queue the send (30s undo window)
+      --send          ask Camy to send it; it waits for your tap in the app
 ```
 
 ### Options inherited from parent commands

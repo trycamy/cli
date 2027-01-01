@@ -6,6 +6,12 @@ Show the email, then mark it read
 camy inbox read ID [flags]
 ```
 
+### Examples
+
+```
+camy inbox read em_7f31
+```
+
 ### Options
 
 ```

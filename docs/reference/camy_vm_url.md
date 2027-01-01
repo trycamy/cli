@@ -6,6 +6,12 @@ The workspace's public URL
 camy vm url [flags]
 ```
 
+### Examples
+
+```
+camy vm url
+```
+
 ### Options
 
 ```

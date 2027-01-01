@@ -26,11 +26,11 @@ camy help exit-codes   # the same table, from the binary
 | 1 | runtime or API error | `runtime` |
 | 2 | usage error | `usage` |
 | 3 | auth — bad key or missing scope | `auth` |
-| 4 | checkpoint pending — approve out of band, then re-attach | `checkpoint_pending` |
+| 4 | checkpoint pending — approve out of band, then re-attach; also an email held for your tap | `checkpoint_pending` |
 | 5 | rate limited | `rate_limited` |
 | 6 | plan — payment required or a paid-tier feature | `plan` |
-| 7 | unavailable — workspace asleep with `--no-wake`, a listing that won't wake it, the workspace terminal unreachable, a feature not yet on for your account, or a Mac that isn't linked | `unavailable` |
-| 8 | checkpoint denied — a human said no | `checkpoint_denied` |
+| 7 | unavailable — workspace asleep with `--no-wake`, a listing that won't wake it, the workspace terminal unreachable, a workspace that `camy vm stop` couldn't stop, a feature not yet on for your account, or a Mac that isn't linked | `unavailable` |
+| 8 | checkpoint denied — a human said no, to an approval or to a `[y/N]` question | `checkpoint_denied` |
 | 131 | quit — you pressed Ctrl-\\ (SIGQUIT, 128+3) | — |
 | 255 | `camy vm exec` only: camy's own failure | `runtime` |
 
@@ -82,6 +82,36 @@ exited 0 before:
   somewhere else
   (`that card was already decided somewhere else — your <action> changed nothing`).
 
+These exit 1 as well:
+
+- Any command whose output can't be written, such as to a full disk
+  (`couldn't write the output: the disk is full`, with the hint
+  `the command ran, but what it printed is cut short`). A command that
+  failed for its own reason keeps its own code, and a reader that closes
+  early, such as `| head`, is not an error.
+- A `camy chat` or [`camy chat attach`](reference/camy_chat_attach.md)
+  answer that camy.ai didn't finish and that didn't continue in time
+  (`camy.ai restarted before this answer was finished`, or
+  `camy.ai can't run this right now`), and a message whose answer never
+  came or whose delivery isn't known. The `--json` codes for each are under
+  [Error codes in the stream](scripting.md#error-codes-in-the-stream).
+- `camy chat attach` on a chat camy.ai doesn't have (`not found: …`).
+- [`camy connectors review`](reference/camy_connectors_review.md) when the
+  approval didn't take: camy.ai couldn't read the app's tools
+  (`couldn't finish reading <name>'s tools — camy.ai may not have reached it`),
+  or only then read what changed (`nothing is approved yet: …`).
+- [`camy canvas export`](reference/camy_canvas_export.md) when what came
+  back isn't an export, and
+  [`camy canvas sites rm`](reference/camy_canvas_sites_rm.md) when your
+  sites couldn't be read to check the name.
+- A permission camy asked for in the browser that nobody answered
+  (`nobody answered in 10 minutes — nothing was sent`, or the same with
+  `granted`). Inside `camy vm exec` it is 255.
+- A reply that came from a network's own sign-in page instead of camy.ai
+  (`that reply didn't come from Camy`).
+- A setting that couldn't be written to your config file, such as on a full
+  disk. A key, value or name camy can't take exits 2 instead.
+
 Some runtime errors carry a [diagnosis card](#diagnosis-cards) instead of the
 plain two-line message — `camy update` explaining exactly why it wouldn't
 touch the installed binary, with the paths involved and a runnable fix. See
@@ -95,13 +125,17 @@ camy approvals approve
 ```
 
 ```text
-camy: accepts 1 arg(s), received 0
-      camy approvals approve --help shows usage
+camy: camy approvals approve needs an ID
+      camy approvals approve ID...
 ```
 
 What exits 2:
 
-- A missing argument, an unknown command, or an unknown flag.
+- A missing argument, an unknown command, an unknown flag, or a word given to
+  a command that takes none: `camy chat attach ch_1234` says
+  `camy chat attach doesn't take "ch_1234"`.
+- A `--jq` or `--template` that can't be read (`bad --jq: …`), refused before
+  the command does anything.
 - A value the CLI rejects before any request goes out — an unparseable
   `--until`, an `--at` that isn't in the future. From 1.0.7 that includes
   a word outside the flag's own list for `--color`, `camy jobs` and
@@ -112,10 +146,19 @@ What exits 2:
   (`that cursor is not one camy.ai gave out`); and a
   [`camy api`](reference/camy_api.md) method other than GET, POST, PUT,
   PATCH or DELETE, or a body it can't send (`--field` and `--input`
-  together, an `--input` that isn't JSON or is over 10 MiB).
+  together, an `--input` that isn't JSON or is over 10 MiB), or a full
+  address that isn't on the server camy uses.
 - A short ID that turns out to match more than one row once the list comes
   back, or a short chat or schedule id that matches none (`no chat
   matches …`, `no schedule matches …`).
+- A name that isn't yours: `camy canvas sites rm` with no such
+  site (`you have no site named "<name>"`), and
+  [`camy profile use`](reference/camy_profile_use.md) with a profile this
+  computer doesn't have.
+- Pausing, resuming or deleting a job's own timer with `camy schedule`
+  (`… is the next run of job …, and only the job can change it`), and
+  deleting a whole routine there. See
+  [Jobs, schedules, tasks, and data](automation.md#pausing-resuming-and-deleting).
 - A malformed `--api-url` or `CAMY_API_URL`, or an address the stored key
   was not issued for (`your stored key was issued for <origin>`, or `this
   key was never tied to a Camy, so it is only sent to https://api.camy.ai`).
@@ -132,39 +175,63 @@ What exits 2:
   file over 50 MB, checked before any chat is created, and a
   [`camy inbox reply`](reference/camy_inbox_reply.md) `--send` whose reply
   is empty (an editor you emptied, or a blank `--body`); nothing is queued.
+  Also a binary file piped into `camy chat` (`what you piped in isn't text`)
+  and a [`camy tasks add`](reference/camy_tasks_add.md) with an empty title.
+- `-o -` on `camy download` or `camy canvas export` at a terminal or beside
+  `--json`, `--jq` or `--template`; `camy inbox --more` with no next page to
+  show; `camy jobs --offset` below 0; and `camy connectors add` with the name
+  of an app that is built in.
 - A destructive-operation confirmation prompt running headless
   (`--no-input` or no controlling TTY) without `--force`. From 1.0.7 that
   includes `camy inbox reply <id> --send` with neither `--body` nor
-  `--edit` (`send this reply needs confirmation`).
+  `--edit` (`send this reply needs confirmation`). Answering no to the
+  question is [exit 8](#8--checkpoint-denied), not 2.
+- Bare [`camy device`](reference/camy_device.md) when grants wait for your yes
+  and it can't ask: there is no terminal, or the run has `--json`, `--jq`,
+  `--template` or `--no-input`. With nothing waiting it prints its help and
+  exits 0.
 
 Irreversible operations are stricter: `--force` does not satisfy them.
 Interactively they ask you to type a fixed confirmation word back —
 `uninstall` for [`camy uninstall`](reference/camy_uninstall.md), `revoke` for
 [`camy auth logout`](reference/camy_auth_logout.md) `--revoke`. Headless,
-they exit 2 until you pass that word as `--confirm <word>`.
+they exit 2 until you pass that word as `--confirm <word>`. A wrong word
+exits 2 as well (`names didn't match — nothing done`).
 
 ### 3 — auth
 
 The stored API key is missing, invalid, or lacks the scope the command
-needs. See [Authentication](authentication.md).
+needs. See [Authentication](authentication.md). At a terminal, a command that
+needs a permission your key lacks may ask for it once in your browser and
+carry on. Where camy can't ask, as in a script, under `--json` or
+`--no-input`, or with a key from `CAMY_API_KEY`, it exits 3 and names the
+permission ([`camy vm exec`](#255--camy-vm-execs-own-failure) exits 255):
+
+```text
+camy: this key can read and chat — sending mail needs mail:write
+      camy auth login --scopes +mail:write adds it
+```
 
 From 1.0.7 also exit 3: a chat message refused because your key lacks a
-scope, which names the scope (it exited 1 before); a key from
-`CAMY_API_KEY` that camy.ai refuses
-(`CAMY_API_KEY was refused by camy.ai: unset it, or use a current key`);
-and a profile named by `--profile`, `CAMY_PROFILE` or `default_profile`
-that this computer doesn't have
-(`no profile named "<name>": camy auth status lists yours`).
+scope, which names the scope (it exited 1 before); a key from `CAMY_API_KEY`
+that camy.ai refuses
+(`CAMY_API_KEY was refused by camy.ai: unset it, or use a current key`); and
+a profile named by `--profile`, `CAMY_PROFILE` or `default_profile` that
+this computer doesn't have
+(`no profile named "<name>": camy profile list shows yours`).
 
 Also exit 3, from 1.0.6: an action camy.ai takes only from your signed-in
-Camy app or browser, never with an API key — `… from your signed-in Camy app
-or browser, not with an API key`, with the hint `do it in the Camy app or at
-camy.ai — the terminal always signs in with an API key`. That covers
-[`camy vm resize`](reference/camy_vm_resize.md) and
-[`camy vm provision`](reference/camy_vm_provision.md), and `camy sweep set
-auto`; these exited 1 (or 6) before. An account scheduled for deletion
-(the message names the date and how to cancel) and an account closed for age
-also exit 3.
+Camy app or browser, never with an API key —
+`… from your signed-in Camy app or browser, not with an API key`, with the
+hint
+`do it in the Camy app or at camy.ai — the terminal always signs in with an API key`.
+That covers [`camy vm resize`](reference/camy_vm_resize.md) and
+[`camy vm provision`](reference/camy_vm_provision.md), and
+`camy sweep set auto`; these exited 1 (or 6) before. It also covers
+`camy inbox reply --send --at`, refused before anything is drafted. An
+account scheduled for deletion (the message names the date and how to
+cancel), an account closed for age, and an account whose email address isn't
+confirmed yet also exit 3.
 
 ### 4 — checkpoint pending
 
@@ -194,7 +261,16 @@ send no `checkpoint_id`. Look at the request again, then answer it again.
 `camy feed act <id> approve` also exits 4 when camy.ai holds the approval for
 another check instead of carrying it out.
 
-Resolve it from another session with
+A third cause is an email held for your tap.
+[`camy inbox send`](reference/camy_inbox_send.md) and
+`camy inbox reply --send` put the email on a card, and it goes out when you
+press Send in the Camy app or at camy.ai. camy prints camy.ai's own sentence
+with the hint
+`press Send in the Camy app or at camy.ai. camy feed show fd_… shows what will go out`,
+and sends no `checkpoint_id`. There is nothing to run again: the email waits
+on the card. See [Sending new mail](inbox.md#sending-new-mail).
+
+Resolve a pending checkpoint from another session with
 [`camy approvals`](reference/camy_approvals.md) — `approve`, `deny`, or
 `answer`, described in full in [Approvals](approvals.md).
 
@@ -212,8 +288,8 @@ a pending approval to.
 The API returned HTTP 429. How much retrying already happened depends on the
 request:
 
-- `GET` requests through the wrapped commands retry a couple of times with
-  server-driven backoff before giving up.
+- `GET` requests through the wrapped commands retry a few times, waiting
+  as the server asks, before giving up.
 - The [`camy api`](reference/camy_api.md) escape hatch and file uploads make
   exactly one attempt.
 - A non-`GET` request — a write — never retries automatically.
@@ -242,20 +318,26 @@ camy vm exec --no-wake -- pytest -q
 ```
 
 The thing the command needs isn't reachable right now, or isn't there yet.
-These cases produce it; the last two moved here in 1.0.6, so a script that
-tested for 1 or 2 there needs updating:
+These cases produce it. The feature and device cases moved here in 1.0.6, so
+a script that tested for 1 or 2 there needs updating:
 
 - `camy vm exec --no-wake` against a stopped or sleeping workspace: it
   refuses to spend a multi-minute wake-up silently. See
   [Workspace](workspace.md).
 - A read that will not wake a stopped workspace on its own: `camy vm apps`,
-  `camy canvas sites`, `camy canvas versions` and `camy canvas rollback`
-  exit 7 and point at [`camy vm start`](reference/camy_vm_start.md) instead
-  of booting the workspace to answer. See [Canvas](canvas.md).
+  `camy canvas sites` and `camy canvas versions` exit 7 and point at
+  [`camy vm start`](reference/camy_vm_start.md) instead of booting the
+  workspace to answer, unless camy.ai can answer without starting it. See
+  [Canvas](canvas.md).
+- `camy canvas rollback` when you have no workspace at all.
 - [`camy vm shell`](reference/camy_vm_shell.md) when the workspace terminal
   socket won't open or won't complete its handshake. Check
   [`camy vm status`](reference/camy_vm_status.md), then
   [`camy vm start`](reference/camy_vm_start.md).
+- [`camy vm stop`](reference/camy_vm_stop.md) when the workspace was not
+  stopped, such as while it is still starting
+  (`The workspace is still starting, so it wasn't stopped.`). A workspace
+  that is already stopped exits 0.
 - A feature that isn't on for your account yet: `camy calls search`,
   `camy runs search`, `camy jobs search`, and linking a computer with
   [`camy device enroll`](reference/camy_device_enroll.md)
@@ -264,30 +346,46 @@ tested for 1 or 2 there needs updating:
 - A device command on a Mac that isn't linked (`This Mac isn't linked to a
   Camy account.`), and an age record camy.ai can't read. The first exited 2
   before 1.0.6. See [Camy on your Mac](device.md).
+- A chat connection camy.ai can't serve just now
+  ([Chat service unavailable](troubleshooting.md#chat-service-unavailable-exit-7)),
+  and `camy connectors` on an account that doesn't have it yet
+  (`connectors isn't available on this account yet`).
 
 ### 8 — checkpoint denied
 
-Exit 8 belongs to the turn that got told no, not to the act of saying no. It
-comes from two places:
+A person was asked, and said no. It comes from these places:
 
 - A human rejecting an approval at this process's own prompt during a live
   chat turn — the interactive `y/N` card a one-shot `camy chat` draws in a
   terminal.
 - [`camy auth login`](reference/camy_auth_login.md) when you refuse the
-  sign-in in the browser: it exits 8 with `you denied the sign-in — nothing
-  was granted`, and nothing is stored.
+  sign-in in the browser: it exits 8 with
+  `you denied the sign-in — nothing was granted`, and nothing is stored.
+  Refusing to link a computer with
+  [`camy device enroll`](reference/camy_device_enroll.md) exits 8 too
+  (`linking wasn't approved — nothing was granted`).
+- Anything but `y` or `yes` to the `[y/N]` question a command asks before it
+  acts, such as `camy jobs cancel`, `camy tasks rm`, `camy keys revoke`,
+  `camy canvas publish`, `camy feed act` or `camy inbox send`. It prints
+  `nothing done`. With nobody to ask and no `--force` the same command exits
+  [2](#2--usage-error).
+- A permission you turn down in the browser when a command asks for one
+  (`you turned it down — nothing was sent`, or the same with `granted`).
+  Inside `camy vm exec` it is 255.
 
-Three refusals that do not exit 8:
+Refusals that do not exit 8:
 
 - A denial inside the full-screen app or the REPL is just a decided card,
   and the session still exits 0 when you leave it.
 - [`camy approvals deny`](reference/camy_approvals_deny.md) run on its own
   reports success and exits 0 when it records the denial.
 - A `camy chat` turn where the agent carried on and finished some other way
-  after a mid-turn no is a success and exits 0.
-
-`camy chat attach` is blunter: any rejection during the turn it re-joined
-exits 8.
+  after a mid-turn no is a success and exits 0. `camy chat attach` follows
+  the same rule: it exits 8 only when the turn it re-joined ended at the no.
+- A no to `camy connectors review` leaves the changed tools off and exits 0,
+  and so does declining a grant in `camy device`.
+- A no to [`camy vm logout-everywhere`](reference/camy_vm_logout-everywhere.md)
+  exits 2.
 
 ### 131 — quit
 
@@ -316,8 +414,9 @@ mirrored code can never be mistaken for camy's own 255; the stderr note
 still names the raw remote code.
 
 255 is camy failing to make the exec happen at all — not signed in, a
-network failure, the workspace unreachable, a workspace agent error — with
-the reason on stderr.
+permission missing, turned down or left unanswered in the browser, a network
+failure, the workspace unreachable, a workspace agent error — with the reason
+on stderr.
 
 Inside `camy vm exec` it replaces the ordinary code: an auth, rate-limit or
 plan failure that would exit 3, 5 or 6 anywhere else exits 255 here, so a
@@ -357,7 +456,7 @@ camy status --json
 | `message` | yes | the error text |
 | `hint` | yes | second-line guidance; empty string when there is none |
 | `request_id` | yes | the server request ID, or `""` when there isn't one |
-| `checkpoint_id` | only on exit 4 for a pending checkpoint | the pending checkpoint's ID; absent when the request changed since it was shown |
+| `checkpoint_id` | only on exit 4 for a pending checkpoint | the pending checkpoint's ID; absent when the request changed since it was shown, and when an email is held for your tap |
 | `title`, `details`, `fixes` | only on a diagnosis-card error | structured form of the [card](#diagnosis-cards) |
 
 `request_id` is often empty: it's populated for errors that came back from a

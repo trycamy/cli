@@ -6,6 +6,12 @@ Write one setting
 camy config set KEY VALUE [flags]
 ```
 
+### Examples
+
+```
+camy config set color never
+```
+
 ### Options
 
 ```

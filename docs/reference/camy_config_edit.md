@@ -6,6 +6,12 @@ Open config.toml in $EDITOR
 camy config edit [flags]
 ```
 
+### Examples
+
+```
+camy config edit
+```
+
 ### Options
 
 ```

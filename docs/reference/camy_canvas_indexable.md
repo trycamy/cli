@@ -1,9 +1,15 @@
 ## camy canvas indexable
 
-Search-engine indexing opt-out
+Let search engines list a site, or keep it out
 
 ```
 camy canvas indexable SITE on|off [flags]
+```
+
+### Examples
+
+```
+camy canvas indexable my-site off   search engines stop listing it
 ```
 
 ### Options

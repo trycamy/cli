@@ -1,9 +1,15 @@
 ## camy jobs run-now
 
-Pull the next fire to now
+Run a job now instead of at its next time
 
 ```
 camy jobs run-now ID [flags]
+```
+
+### Examples
+
+```
+camy jobs run-now jb_aab2
 ```
 
 ### Options

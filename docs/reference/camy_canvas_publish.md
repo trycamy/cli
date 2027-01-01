@@ -6,6 +6,12 @@ Publish the canvas as a live site — the host is confirmed before it's claimed
 camy canvas publish [flags]
 ```
 
+### Examples
+
+```
+camy canvas publish
+```
+
 ### Options
 
 ```

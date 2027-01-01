@@ -6,6 +6,12 @@ Read one setting
 camy config get KEY [flags]
 ```
 
+### Examples
+
+```
+camy config get color
+```
+
 ### Options
 
 ```

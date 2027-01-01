@@ -1,9 +1,15 @@
 ## camy schedule run-now
 
-Fire a scheduled task now
+Run a scheduled task now
 
 ```
 camy schedule run-now ID [flags]
+```
+
+### Examples
+
+```
+camy schedule run-now sc_31c0
 ```
 
 ### Options

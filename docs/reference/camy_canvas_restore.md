@@ -1,9 +1,15 @@
 ## camy canvas restore
 
-Roll the canvas back to a checkpoint
+Bring the canvas back to a snapshot
 
 ```
 camy canvas restore SNAPSHOT [flags]
+```
+
+### Examples
+
+```
+camy canvas restore sn_5d20
 ```
 
 ### Options

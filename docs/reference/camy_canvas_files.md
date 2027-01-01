@@ -6,6 +6,12 @@ List the canvas files
 camy canvas files [flags]
 ```
 
+### Examples
+
+```
+camy canvas files
+```
+
 ### Options
 
 ```

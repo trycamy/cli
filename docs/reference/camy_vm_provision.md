@@ -13,6 +13,12 @@ Set one up in the Camy app or at camy.ai.
 camy vm provision [flags]
 ```
 
+### Examples
+
+```
+camy vm provision
+```
+
 ### Options
 
 ```

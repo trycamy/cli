@@ -1,9 +1,15 @@
 ## camy auth status
 
-Identity, key prefix, scopes, api_url
+Who you're signed in as, and what this key can do
 
 ```
 camy auth status [flags]
+```
+
+### Examples
+
+```
+camy auth status
 ```
 
 ### Options

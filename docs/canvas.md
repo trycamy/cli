@@ -98,6 +98,13 @@ camy canvas cat app.js > app.js
 When stdout is a real terminal instead, the content is sanitized first, the
 same as everywhere else server text reaches your screen.
 
+`--json` prints the file as one object, with its contents in `content` and
+their size in `bytes`:
+
+```json
+{"filename": "app.js", "language": "javascript", "bytes": 1834, "updated_at": "...", "content": "..."}
+```
+
 See [`camy canvas cat`](reference/camy_canvas_cat.md).
 
 ## Getting the files onto your machine
@@ -178,7 +185,8 @@ machine with no display, `preview` exits 1 with
 yourself.
 
 The temporary directory is left on disk afterward, not cleaned up. It is
-written before the prompt, so declining still leaves that copy on disk.
+written before the prompt, so declining (exit 8) still leaves that copy on
+disk.
 
 See [`camy canvas preview`](reference/camy_canvas_preview.md).
 
@@ -191,6 +199,8 @@ camy canvas open
 Opens the chat's Code Canvas page at camy.ai in your browser — the real
 canvas in the web editor, not a local checkout. It prints the URL as well as
 opening it, so the link is still the output on a machine with no browser.
+Under `--json` the link is an object, `{"url": "https://…"}`, and the browser
+still opens.
 
 `open` refuses a short id (anything shorter than a full chat id) that doesn't
 resolve to one of your chats. It exits 2 with `no chat matches <ref>` and a
@@ -315,6 +325,14 @@ camy canvas sites rm NAME
 
 Unpublishes a site: its URL stops serving. It asks for confirmation, worded
 around the fact that the URL goes dark.
+
+`NAME` must be a site on your list. Any other name is refused before the
+question, with `you have no site named "NAME"` (exit 2). When your workspace
+is stopped, a site kept only there isn't on the list: the hint says to run
+`camy vm start` and try again. If your sites can't be read at all, the
+request still goes out after your yes, and the command exits 1 with
+`camy.ai took the request to unpublish NAME, but your sites couldn't be read to check it`.
+Run `camy canvas sites` to see what is still live.
 
 `--json`:
 
@@ -486,31 +504,46 @@ argument must be literally `on` or `off`. See
 ```bash
 camy canvas export zip
 camy canvas export pwa -o my-app-pwa.zip
+camy canvas export zip -o ~/Downloads
+camy canvas export zip -o - > app.zip
 ```
 
 Downloads the canvas as a packaged app instead of individual files.
 `FORMAT` must be `pwa`, `capacitor`, or `zip`.
 
-`-o`/`--output` sets the destination path. Leave it out and the CLI uses
-the filename the server suggests, sanitized and stripped of any path
-components first. If the server suggests nothing usable, the CLI falls back
-to `FORMAT.zip` in the current directory: `zip.zip`, `pwa.zip`,
-`capacitor.zip`.
+`-o`/`--output` says where it goes:
+
+| `-o` | Effect |
+| --- | --- |
+| left out | saved in the current directory under the name the server suggests |
+| a file | saved under that name |
+| a folder that exists, or a path ending in `/` | saved in that folder under the name the server suggests |
+| `-` | printed to standard output instead of saved |
+
+The server's name is sanitized and stripped of any path components first, and
+shortened when it is too long to save. If the server suggests nothing usable,
+the CLI falls back to `FORMAT.zip`: `zip.zip`, `pwa.zip`, `capacitor.zip`.
+
+A folder that doesn't exist is refused before anything is exported, with
+`there is no folder PATH` (exit 1). `-o -` is refused (exit 2) when standard
+output is your terminal, and beside `--json`, `--jq`, or `--template`, which
+write to the same place.
 
 The destination is protected the same way
 [`camy download`](reference/camy_download.md) protects a download. A target
 that already exists as a symlink is refused outright, and `--force` doesn't
 override that; an ordinary existing file is refused unless you pass
-`--force`. With `-o`, that check runs before anything is exported, so a
-refused destination costs no export; a name the server suggests can only be
-checked once the download is in.
+`--force`. When `-o` names the file, that check runs before anything is
+exported, so a refused destination costs no export; a name the server
+suggests can only be checked once the download is in.
 
 The export downloads to a temporary copy first and is moved into place only
-once it is complete. If that copy is replaced by something else before then,
-`export` refuses to save it and exits 1 with
-`the export's staging file was replaced while it downloaded — not saving it`.
-An export stopped by Ctrl-C, `SIGTERM` or `SIGHUP` removes its temporary
-copy, so no partial file is left behind.
+once it is complete. Nothing is saved unless the whole export arrived. When
+what came back isn't an export, such as a network's sign-in page, the
+command exits 1 with
+`what came back isn't an export, so nothing was saved`. An export stopped by
+Ctrl-C, `SIGTERM` or `SIGHUP` removes its temporary copy, so no partial file
+is left behind.
 
 `--json`:
 
@@ -568,6 +601,7 @@ current files replaced, a live URL going dark, unreviewed code about to
 run.
 
 All of them follow the same rule: on a real terminal, they prompt `y/N`;
+anything but `y` or `yes` does nothing, prints `nothing done`, and exits 8;
 `-f`/`--force` skips the prompt; running headless (`--no-input`, or no
 controlling terminal) without `--force` fails closed with exit 2 rather
 than guessing.
@@ -589,8 +623,8 @@ overwrite a file unless you pass `--force`.
 ## `--json` output
 
 `snapshots` and `sites` emit the raw row array the server returned.
-`files`, `pull`, `sites rm`, `versions`, and `export` emit a shape the CLI
-builds, shown with each of those commands above.
+`files`, `cat`, `pull`, `open`, `sites rm`, `versions`, and `export` emit a
+shape the CLI builds, shown with each of those commands above.
 
 Everything else that takes `--json` emits the server's response object
 as-is: `snapshot`, `restore`, `publish`, `rollback`, `domain`,
@@ -603,8 +637,8 @@ Three fields in those objects are worth naming:
 | `access` | `enforcement_ready`, which the human view's NOT ENFORCED warning reads |
 | `domain verify` | `verified`; the command exits 1 when it is `false`, after printing the object |
 
-`cat` and `preview` have no `--json` form: `cat` always prints the file
-itself, and `preview` is an interactive action, not a data command.
+`preview` has no `--json` form: it is an interactive action, not a data
+command, and prints nothing on stdout.
 
 ## Exit codes
 
@@ -619,6 +653,13 @@ itself, and `preview` is an interactive action, not a data command.
 | A short chat id that matches none of your chats | 2 |
 | A bad `MODE` or `FORMAT` | 2 |
 | A missing passcode, or one under six characters | 2 |
+| No to a confirmation | 8 |
+| A confirmation with nobody to ask and no `--force` | 2 |
+| `sites rm` with a name that isn't one of your sites | 2 |
+| `sites rm` when your sites couldn't be read to check the name | 1 |
+| `export -o -` at a terminal, or beside `--json`, `--jq` or `--template` | 2 |
+| `export` into a folder that doesn't exist | 1 |
+| `export` when what came back isn't an export | 1 |
 | `domain set` given both `--clear` and a `DOMAIN`, or neither | 2 |
 | A symlink destination refused by `pull` or `export`, or a symlinked folder `pull` would write into | 2 |
 | A filename `cat` can't find | 1 |

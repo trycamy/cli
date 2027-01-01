@@ -1,9 +1,15 @@
 ## camy local trust add-path
 
-Trust a write_file target path (held for a future write carve-out)
+Note a file path for this project; Camy still asks before each change
 
 ```
 camy local trust add-path PATH [flags]
+```
+
+### Examples
+
+```
+camy local trust add-path README.md
 ```
 
 ### Options
@@ -43,5 +49,5 @@ camy local trust add-path PATH [flags]
 
 ### SEE ALSO
 
-* [camy local trust](camy_local_trust.md)	 - Pre-approved commands for this project (auto-run without a prompt)
+* [camy local trust](camy_local_trust.md)	 - Commands Camy may run in this project without asking
 

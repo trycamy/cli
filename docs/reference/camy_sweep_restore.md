@@ -6,6 +6,12 @@ Bring a filed batch (or items) back
 camy sweep restore BATCH [flags]
 ```
 
+### Examples
+
+```
+camy sweep restore sw_6e02
+```
+
 ### Options
 
 ```

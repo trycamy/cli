@@ -1,9 +1,15 @@
 ## camy device uninstall
 
-Stop and remove the resident agent's LaunchAgent
+Stop Camy on this Mac, and don't start it by itself again
 
 ```
 camy device uninstall [flags]
+```
+
+### Examples
+
+```
+camy device uninstall
 ```
 
 ### Options
@@ -43,5 +49,5 @@ camy device uninstall [flags]
 
 ### SEE ALSO
 
-* [camy device](camy_device.md)	 - Link this computer to your Camy account and run as a resident agent
+* [camy device](camy_device.md)	 - Link this computer to your Camy account, and answer what Camy asks to use on it
 

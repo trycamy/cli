@@ -1,6 +1,6 @@
 ## camy approvals deny
 
-Reject a checkpoint — nothing happens; the agent moves on
+Say no. Nothing happens, and Camy moves on
 
 ```
 camy approvals deny ID... [flags]

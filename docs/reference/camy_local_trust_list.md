@@ -6,6 +6,12 @@ Show this project's trusted commands and paths
 camy local trust list [flags]
 ```
 
+### Examples
+
+```
+camy local trust list
+```
+
 ### Options
 
 ```
@@ -43,5 +49,5 @@ camy local trust list [flags]
 
 ### SEE ALSO
 
-* [camy local trust](camy_local_trust.md)	 - Pre-approved commands for this project (auto-run without a prompt)
+* [camy local trust](camy_local_trust.md)	 - Commands Camy may run in this project without asking
 

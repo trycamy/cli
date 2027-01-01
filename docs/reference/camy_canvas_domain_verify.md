@@ -1,9 +1,15 @@
 ## camy canvas domain verify
 
-Check the pending DNS TXT challenge
+Check whether the domain points here yet
 
 ```
 camy canvas domain verify SITE [flags]
+```
+
+### Examples
+
+```
+camy canvas domain verify my-site
 ```
 
 ### Options

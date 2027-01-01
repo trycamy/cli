@@ -6,6 +6,12 @@ User-defined command aliases
 camy alias [flags]
 ```
 
+### Examples
+
+```
+camy alias
+```
+
 ### Options
 
 ```

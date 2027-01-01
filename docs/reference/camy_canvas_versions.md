@@ -6,6 +6,12 @@ Published versions of a site, newest first
 camy canvas versions SITE [flags]
 ```
 
+### Examples
+
+```
+camy canvas versions my-site
+```
+
 ### Options
 
 ```

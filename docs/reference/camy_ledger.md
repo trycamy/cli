@@ -6,6 +6,12 @@ This device's own record — every call it accepted or refused
 camy ledger [flags]
 ```
 
+### Examples
+
+```
+camy ledger
+```
+
 ### Options
 
 ```

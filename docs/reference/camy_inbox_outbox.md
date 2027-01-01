@@ -6,6 +6,12 @@ Queued sends still inside their undo window
 camy inbox outbox [flags]
 ```
 
+### Examples
+
+```
+camy inbox outbox
+```
+
 ### Options
 
 ```

@@ -1,6 +1,6 @@
 ## camy approvals approve
 
-Approve a checkpoint — the paused turn resumes; --wait streams it here
+Say yes, and Camy carries on
 
 ```
 camy approvals approve ID... [flags]
@@ -19,7 +19,7 @@ camy approvals approve ID... [flags]
 ```
       --chat string   chat to attach with --wait
   -h, --help          help for approve
-      --wait          attach and stream the resumed turn to completion
+      --wait          stay, and show what Camy does next
 ```
 
 ### Options inherited from parent commands

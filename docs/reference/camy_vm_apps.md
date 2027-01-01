@@ -6,6 +6,12 @@ What's running inside the workspace
 camy vm apps [flags]
 ```
 
+### Examples
+
+```
+camy vm apps
+```
+
 ### Options
 
 ```

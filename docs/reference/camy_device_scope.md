@@ -2,6 +2,12 @@
 
 Grant, remove, or list what a linked computer may touch
 
+### Examples
+
+```
+camy device scope
+```
+
 ### Options
 
 ```
@@ -39,8 +45,8 @@ Grant, remove, or list what a linked computer may touch
 
 ### SEE ALSO
 
-* [camy device](camy_device.md)	 - Link this computer to your Camy account and run as a resident agent
-* [camy device scope add](camy_device_scope_add.md)	 - Grant a capability over one or more paths
+* [camy device](camy_device.md)	 - Link this computer to your Camy account, and answer what Camy asks to use on it
+* [camy device scope add](camy_device_scope_add.md)	 - Allow something in one or more folders
 * [camy device scope list](camy_device_scope_list.md)	 - What this computer may currently touch
-* [camy device scope remove](camy_device_scope_remove.md)	 - Take away one grant
+* [camy device scope remove](camy_device_scope_remove.md)	 - Take back one thing you allowed
 

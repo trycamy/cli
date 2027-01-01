@@ -3,14 +3,19 @@
 Add a connection
 
 ```
-camy connectors add [--local NAME -- COMMAND ARGS...] [flags]
+camy connectors add [flags]
+```
+
+### Examples
+
+```
+camy connectors add
 ```
 
 ### Options
 
 ```
-  -h, --help    help for add
-      --local   a stdio server this machine runs (not wired yet)
+  -h, --help   help for add
 ```
 
 ### Options inherited from parent commands

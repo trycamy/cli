@@ -14,8 +14,7 @@ camy's own failures for this command — camy.ai unreachable, no workspace,
 the agent failed, the command outlived --timeout, a key without the
 workspace:exec scope — exit 255 with the reason on stderr.
 A usage error exits 2 before anything runs; --no-wake exits 7.
-camy auth login's key carries workspace:exec; one minted before that scope
-existed doesn't.
+Needs your OK once, in the browser, to run commands on Camy Computer.
 
 ```
 camy vm exec -- CMD... [flags]

@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/trycamy/cli/releases/latest"><img alt="Latest release" src="https://img.shields.io/badge/release-v1.0.8-d04a1c?style=flat-square&labelColor=1c1108"></a>
+  <a href="https://github.com/trycamy/cli/releases/latest"><img alt="Latest release" src="https://img.shields.io/badge/release-v1.0.9-d04a1c?style=flat-square&labelColor=1c1108"></a>
   <a href="https://github.com/trycamy/cli/releases/latest"><img alt="Release date" src="https://img.shields.io/github/release-date/trycamy/cli?style=flat-square&labelColor=1c1108&color=7a5f50&label=released"></a>
   <a href="https://github.com/trycamy/cli/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/trycamy/cli/ci.yml?branch=main&style=flat-square&labelColor=1c1108&label=ci"></a>
   <a href="docs/installation.md#homebrew"><img alt="Homebrew" src="https://img.shields.io/badge/brew_install-camy-1c1108?style=flat-square"></a>
@@ -59,6 +59,11 @@ npm install -g @camy/cli
 # or, with uv or pipx
 uv tool install camy     # or: pipx install camy
 ```
+
+The install script needs minisign, because camy won't install a release it
+can't verify: `brew install minisign` on macOS, `apt install minisign` on
+Debian and Ubuntu, or https://jedisct1.github.io/minisign/ elsewhere. On a Mac,
+camy needs macOS 13 or later.
 
 Nothing unpacks until its checksum matches. [Installation](docs/installation.md)
 covers manual downloads, pinning a version,
@@ -169,9 +174,9 @@ Anything risky pauses for a human. The pause is the safety model, not a setting.
 stdout is data. stderr is everything else. `--json` on any command, `--jq`
 and `--template` built in, streams as NDJSON. Exit codes, frozen for 1.x:
 
-| `0` | `1` | `2` | `3` | `4` | `5` | `6` | `7` | `8` | `255` |
-| :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
-| ok | runtime | usage | auth | approval pending | rate limited | plan | unavailable | approval denied | `vm exec` itself failed |
+| `0` | `1` | `2` | `3` | `4` | `5` | `6` | `7` | `8` | `131` | `255` |
+| :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
+| ok | runtime | usage | auth | waiting for your approval | rate limited | plan | unavailable | you said no, and nothing was done | quit (SIGQUIT) | `vm exec` itself failed |
 
 ```bash
 camy inbox --needs-you --json --jq '.[].subject'

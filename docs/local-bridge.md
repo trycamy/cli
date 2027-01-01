@@ -59,8 +59,9 @@ answers for you:
   Otherwise you get an ordinary card, even for `ls`. Either way it runs on
   the CLI's own verdict, never on the server's say-so alone. A read through
   `aws`, `gh`, or `gcloud` uses your own cloud sign-in, so the first one by
-  each tool in a chat draws a card. A yes covers every command of that tool
-  that only reads, in that chat, for up to 30 days.
+  each tool in a chat draws a card. A yes covers the reads camy knows for that
+  tool, in that chat, for up to 30 days; any other command of that tool gets
+  its own card.
 
 Neither case covers a command that starts in the background: it draws a card
 every time.
@@ -73,7 +74,12 @@ A git read, such as `git status`, `git diff`, or `git log`, runs with the
 repository's own hooks, filters, external diff tools, and credential
 helpers turned off, whether it ran on its own or you approved its card. A
 diff comes back as plain text even if you use an external diff tool, and
-`git remote show` can't use your credential helper.
+`git remote show` can't use your credential helper. The same goes for git
+repositories inside the project.
+
+Some git reads draw a card instead of running on their own, for example when
+one could show a secret or reach outside the project. Everyday reads such as
+`git status` rarely need one.
 
 `run_command` is killed, with every process it started, if it outlives its
 timeout: two minutes unless the call asks for longer, and never more than
@@ -90,7 +96,12 @@ stopped any, the line it prints says how many. Under `camy chat`, press
 but waits for a running local command to finish, so its result still
 reaches the turn. A command you stop still sends its result to camy.ai, so
 the turn isn't left waiting on it. Neither stops a background command; ask
-the agent to cancel it.
+the agent to cancel it. Canceling also ends what the command left running
+after its first process ended, as `npm run dev &` does.
+
+A foreground command ends when camy does: if you close the window, or end
+camy with `kill`, camy ends the command first. A background command keeps
+running.
 
 In the transcript, each call on your machine shows as a trace line that
 names the file, search pattern, or command it acted on, and a call that
@@ -232,7 +243,12 @@ trust](reference/camy_local_trust.md) for the full flag reference.
 | [`camy local trust add-path PATH`](reference/camy_local_trust_add-path.md) | Reserve a `write_file` target path for a future write carve-out |
 | [`camy local trust remove-path PATH`](reference/camy_local_trust_remove-path.md) | Revoke a reserved path |
 
-Bare `camy local` and `camy local trust` print help and do nothing else.
+Bare `camy local` says what Camy may touch in the folder you are in: the
+folder, what it reads without asking, what it asks about first, and the
+commands and paths you trusted there. `--json` gives the same as `root`, `on`
+(`false` when `--no-local` or `CAMY_NO_LOCAL=1` turns the bridge off),
+`commands`, and `paths`. Bare `camy local trust` prints help and does nothing
+else.
 
 **What a grant does.**
 
@@ -252,12 +268,13 @@ the CLI answers it itself instead of waiting on you; the round trip is never
 skipped, only the keystroke.
 
 A grant is also tied to the files that decide what its command does, such as
-`package.json` for `npm test` or the `Makefile` for `make`. When one of them
-changes or goes away, or a new one appears, camy asks again. The card names
-a file that changed, and a `y` to it trusts the command again; a grant for
-commands of the same shape needs `a` again. Your source and test files are
-not tied. `camy local trust add` and `camy local trust list` name the files a
-grant is tied to, the first few when there are many; `--json` lists them all.
+`package.json` for `npm test`. When one changes, camy asks again and the card
+names the file (`you trusted this, but package.json has changed since`). A `y`
+to it trusts the command again; a grant for commands of the same shape needs
+`a` again. Some older grants ask once more after you update. Trust a command
+only if you trust the project's code. `camy local trust add` and
+`camy local trust list` name the files a grant is tied to, the first few when
+there are many; `--json` lists them all.
 
 **What `a` records.** Pressing `a` on a `run_command` card grants that exact
 command, never a prefix, in the folder it ran in, and it appears in
@@ -318,10 +335,10 @@ a family grant carries its `scope`, `expires_at`, and `id`.
 project's instructions file: `use` is `true` for a yes and `false` for a no. A
 command can carry three more fields: `cwd` is the folder the grant is for,
 when that isn't the project root; `asks_again` is `true` when a file changed,
-or the grant was made before grants were tied to files, so the command draws
-a card; and `changed` lists the files that changed, went away, or are new. A
-field that doesn't apply is left out. A grant for a command whose deciding
-files camy can't tell asks every time and carries neither field.
+or an older grant needs your yes once more, so the command draws a card; and
+`changed` lists the files that changed, went away, or are new. A field that
+doesn't apply is left out. A grant for a command whose deciding files camy
+can't tell asks every time and carries neither field.
 
 **What `--prefix` widens.**
 
@@ -387,14 +404,21 @@ camy local trust add -- rm -rf /
 ```
 
 That exits 2, refusing to persist it. A script file's contents are invisible
-to any static check, so an invocation like `bash deploy.sh` or `python3
-manage.py migrate` can never be granted "always allow" either — it runs on
-an interactive approval every time, never silently from a stale grant. The
-same goes for a command that passes certain `ruby`, `perl` or `node` options,
-and for any command where camy can't tell which files decide what it does.
-`camy local trust add` says so when you try.
-Running a module, as in `python3 -m unittest`, is a runner like `go test`
-and `npm test`, and can be trusted.
+to any static check, so an invocation like `bash deploy.sh` or
+`python3 manage.py migrate` can never be granted "always allow" either — it
+runs on an interactive approval every time, never silently from a stale grant.
+The same goes for a command that passes certain `ruby`, `perl` or `node`
+options, and for any command where camy can't tell which files decide what it
+does. `camy local trust add` says so when you try, with exit 2. Running a
+module, as in `python3 -m unittest`, is a runner like `go test` and
+`npm test`, and can be trusted.
+
+**Who can change trust.** Only you, in your own terminal. Camy never runs the
+`camy local trust` commands that add or remove a grant, or `camy device`,
+which decides what Camy may do on
+[a linked computer](device.md#say-yes-to-a-grant-on-this-mac). A command from
+the agent that tries is refused, for example with
+`camy local trust add is yours to run, in your own terminal — Camy never runs it`.
 
 ## Read-only scope
 
@@ -413,9 +437,10 @@ below. Within that boundary:
   an include or exclude glob (`**/*.tsx`) to find files by name. It caps
   the number of entries it returns at 1,000. An include pattern that isn't
   a valid glob, such as `[`, is refused rather than matching nothing.
-- `grep` skips any single file above 5 MB, and finds matches on any line
-  within that, however long. Each matched line's text is cut to 2,000
-  bytes and ends in `…`. An invalid regular expression is refused.
+- `grep` skips very large files, and the result names the ones it skipped, so
+  the agent knows they weren't searched. It finds matches on any line of the
+  rest, however long. A very long matched line is cut and ends in `…`. An
+  invalid regular expression is refused.
 - A `grep` or a `list_dir` walk skips common build, dependency, and cache
   directories (`.git`, `node_modules`, `vendor`, `.venv`, `dist`, `build`,
   `.cache`, `.pytest_cache`, and similar), and skips hidden directories
@@ -424,7 +449,9 @@ below. Within that boundary:
   count of the rest (`.git` is never named), so the agent knows what it
   didn't search. A search or listing that starts inside such a folder,
   such as a path under `vendor/`, covers that whole folder; `.git` is
-  always skipped.
+  always skipped. Another checkout of the same repository inside the project
+  (a git worktree) is skipped and named the same way, unless the call starts
+  inside it.
 - A search with no matches, or a recursive listing that finds nothing,
   comes back to the agent as an empty result, not as a failed call.
 
@@ -449,36 +476,28 @@ It covers a brand-new file exactly as it covers an existing one: a fresh
 `.env` `write_file` call is refused just as an existing one would be
 read-refused.
 
-| Category | Paths |
+| Category | Examples |
 |---|---|
-| Credential and key directories | `.ssh/`, `.aws/`, `.gnupg/`, `.kube/`, `.docker/`, and directories named `secrets`, `credentials`, `certs` |
-| Specific credential files | `.env` and every other dotenv-style secrets file, `.netrc`, `.npmrc`, `.git-credentials`, `.pypirc`, `.pgpass`, `.dockercfg`, `.htpasswd`, `.s3cfg`, `.aws/credentials`, and the config files git reads inside a `.git` folder — only those, not the whole `.git` tree. The committed-safe siblings `.env.example`, `.env.sample`, `.env.template`, `.env.dist`, and `.env.defaults` are exempt. |
-| Private keys | By name or extension: `id_*`, `*_rsa`, `*_ed25519`, `.pem`, `.key`, `.p12`, `.pfx`, `.jks`, `.keystore`, `.ppk`. A public key (`*.pub`) is exempt — it is not a secret. |
-| Secret-sounding data files | A narrower fuzzy match on ordinary data files whose name merely contains `secret`, `credential`, or `passwd` — but not on common source or doc file extensions, so `src/credentials.ts` and `docs/secrets.md` are not blocked by this rule alone. |
-| macOS and browser credential stores | Keychain files, cookie stores, the Messages and Mail folders, the browser profile folders of Chrome, Firefox, Edge, Brave, Vivaldi, and other browsers, Safari's cookie store, and browser password and autofill databases wherever they sit (`Login Data`, `Web Data`, `key4.db`, `logins.json`, and similar). These match whole folder and file names, so a project folder such as `Web Data Pipeline/` is not refused. |
-| Other credential stores | Password managers and keyrings, the sign-in stores of cloud, deploy, and package-registry command-line tools, coding assistants' credential files, and shell and REPL histories |
-| System credential files | `/etc/shadow`, `/etc/gshadow`, `/etc/sudoers` |
-| camy's own directories | Its config, state, and cache directories, across every profile: the settings camy acts on, the trust store, the stored credential fallback file, and the copies kept of files a write replaced. Unreadable by the bridge's own tools |
+| Sign-in files and folders | `.ssh/`, `.aws/`, `.env`, `.netrc`, and similar. `.env.example` is not refused. |
+| Private keys | `id_*`, `.pem`, `.key`, and similar. A public key (`*.pub`) outside a refused folder such as `.ssh/` is not refused. |
+| Files named like secrets | Data files whose name suggests a secret or a credential |
+| macOS and browser stores | Keychain files, cookies, saved browser passwords, the Messages and Mail folders, and similar |
+| Other credential stores | Password managers, the sign-ins of command-line tools, shell histories, and similar |
+| System credential files | `/etc/shadow` and similar |
+| camy's own directories | Its settings, trust store, stored credential, and the copies kept of files a write replaced |
 
 The denylist is checked from your home folder as well as from the project
 root, so a credential store stays refused even when you start `camy`
 inside the folder that holds it, such as `~/.kube`. A `grep` or
 `list_dir` walk skips these paths and never walks into such a folder.
 
-`run_command`'s arguments other than its working directory are not
-re-resolved against the boundary once you approve the command — the argv
-runs exactly as the card showed it. They are inspected in two narrower
-places:
-
-- The destructive guard refuses a command that pairs a read verb (`cat`,
-  `head`, `grep`, `cp`, `rsync`, `curl`, `wget`, `openssl`, `jq`, `tar`, and
-  similar, anywhere in the argv) with a secret-shaped path. See
-  [The destructive-command guard](#the-destructive-command-guard).
-- The read-only auto-run check resolves every path-shaped argument against
-  the project root and this denylist, demoting anything that escapes to an
-  ordinary approval card rather than auto-running it. Under
-  `enforce`, the sandbox can still
-  [refuse the read](#what-a-command-can-read) after you approve it.
+An approved command runs exactly as the card showed it. A program you approve
+can read any file in the project, `.env` included, and the saved sign-in of
+the tool it runs. Approve only what you trust. camy refuses a command that
+plainly reads a secret file (see [The destructive-command
+guard](#the-destructive-command-guard)), and a read-only command that names
+one of these paths never runs on its own. Under `enforce`, the sandbox can
+still [refuse a read](#what-a-command-can-read) after you approve it.
 
 ## The destructive-command guard
 
@@ -489,49 +508,20 @@ neither can a human typing "always allow" on a card. Examples of what it
 refuses:
 
 - `sudo`, in any form
-- a recursive `rm` against a root-ish target, however the path is written —
-  `/`, a home folder, the current or a parent folder, a whole top-level home
-  subfolder — or with no target at all
-- `git push` in any form that force-updates a remote, and several other git
-  shapes that inject configuration, a remote helper, or a program for git to
-  run
-- `mkfs`, `dd of=/dev/*`, and `diskutil` commands that erase, delete, or
-  repartition a disk or volume
-- `chmod -R 777` against a root-ish target
-- macOS Keychain, Gatekeeper, and SIP tools (`security`, `spctl`, `csrutil`)
-- an interpreter running inline code rather than a file — `python -c`,
-  `node -e`, `ruby -e`, `osascript -e`, `pwsh -Command` or
-  `-EncodedCommand` (including abbreviations such as `-enc`), and similar —
-  refused because this floor cannot vet arbitrary program text the way it
-  can inspect an argv. For python, perl, ruby, node and php, a flag that
-  belongs to the script or module, after its file name or `-m` module
-  (`python3 -m pytest -c pytest.ini`), is not inline code
-- a shell `-c` script containing a fork bomb, a pipe into a shell
-  interpreter — `| sh`, `| bash`, `| /bin/bash`, and the same shapes written
-  with `|&`, whatever command produces the piped bytes — or a recursive
-  `rm` with a root-ish or missing target
-- a direct read of a secret-shaped path via a plain read command (`cat
-  ~/.ssh/id_rsa` and similar), even without going through `read_file`
-- a read of a Mail, Messages, cookie, or browser credential store through
-  `sqlite3`, `plutil`, `strings`, or `defaults`
-  (`defaults read com.apple.mail`, `defaults read -app Safari`, and similar)
-- a wrapper — `env`, `nice`, `timeout`, `xargs`, and similar — or a shell
-  script around any of the above, however it is written; the guard looks
-  through to the command that runs, and refuses a script it can't read
-  with confidence
+- a recursive `rm` of `/`, a home folder, or a similar target
+- a `git push` that force-updates a remote
+- commands that erase or repartition a disk
+- an interpreter running inline code rather than a file, such as `python -c` or
+  `node -e`, because this floor cannot vet arbitrary program text the way it
+  can inspect an argv
+- a direct read of a secret file by a command, even without going through
+  `read_file`
+- a wrapper around any of these, or an inline shell script (`sh -c`) that holds
+  one or that camy can't read with confidence
 
-This floor is consulted at every point where a command could gain the right
-to run, all of them on this machine: when a command is about to run, when a
-trust grant is created, and when the keyboard shortcut that would grant one
-is offered or typed.
+An earlier "always allow" or a saved grant cannot override it.
 
-It is checked again when the CLI decides whether to auto-answer a card the
-server marked as auto-approvable, and once more on the argv the server
-actually delivers, right before the command runs. A prior "always allow" or
-a saved grant cannot override it.
-
-It is a floor, not a proof: a sufficiently obfuscated command can still slip
-past it, the same admitted limit the server's own scanners carry.
+It is a last stop, not a promise. Read each card before you approve it.
 
 Running a script file — `bash deploy.sh`, `python3 manage.py migrate` — is
 treated differently from inline code. It is ordinary dev workflow, so it is
@@ -549,9 +539,18 @@ container.
 `--sandbox enforce` (or `CAMY_LOCAL_SANDBOX=enforce`) adds an operating
 system boundary on top, through Seatbelt on macOS and bubblewrap (`bwrap`,
 installed system-wide) on Linux. Under `enforce` a command can write only
-inside the project root, a temp directory, and your user cache directory. It
-can't write to the project's `.git/hooks`. What it can read is limited too;
-see [What a command can read](#what-a-command-can-read).
+inside the project root, a temp directory, and your user cache directory. What
+it can read is limited too; see
+[What a command can read](#what-a-command-can-read).
+
+Inside the project, a command can't change git's hooks or the settings that
+make git run a program. Everyday git commands still work. `git push -u` may
+say it couldn't save the upstream; the push itself goes through. To save it,
+run `git branch -u origin/<branch>` by itself. A plain `git remote add` or
+`git config` run by itself usually works too. A command that tries to add git
+hooks, or to change other git settings along the way, can be refused.
+
+How each system confines the rest:
 
 - On macOS the temp directory is the system's. A command can still write to
   `/dev/null`, the terminal, and its own output streams, so `cmd
@@ -674,9 +673,8 @@ Under `enforce`, a command can read:
 It can't read the rest of your home folder, such as `~/Documents`,
 `~/Downloads`, and your other projects there, or your other drives.
 
-A `.env` file in the project is part of the project: camy refuses a command
-that plainly reads one, such as `cat .env`, but a program you approve can
-open it.
+A `.env` file in the project is part of the project, so a program you approve
+can read it. Approve only what you trust.
 
 A refused read looks different on each system:
 
@@ -714,16 +712,12 @@ the variable:
 ```
 
 A tool's saved sign-in, such as `~/.aws` for `aws` or `~/.npmrc` for `npm`,
-opens on its own only when the command runs your installed copy of that
-tool, or of one that works with it, such as `terraform` or `kubectl` for
-`~/.aws`. A project's own `gradlew` or `mvnw` counts too. While it is open,
-everything else on that command line can read it, and so can any script it
-starts. Before you approve a command that joins such a tool to a script, as
-in `aws s3 ls | python3 report.py`, check that you trust the script, or have
-Camy run the two as separate commands. The sign-in stays closed when a
-script starts the tool, as when `npm run deploy` calls `aws`, and when the
-line also loads a script or changes `PATH`, as in
-`source env.sh && aws s3 ls`; a card can offer it for that one command.
+opens on its own only for a command that runs your installed copy of that tool,
+or of one that works with it. While it is open, everything else in that command
+can read it too. Approve a command that joins such a tool to a script only if
+you trust the script, or have Camy run the two as separate commands. The
+sign-in stays closed when only a script starts the tool, as when
+`npm run deploy` calls `aws`; a card can offer it for that one command.
 
 `--sandbox observe` turns these limits off, and the write limits with them.
 

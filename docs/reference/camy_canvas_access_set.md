@@ -6,6 +6,12 @@ who can open a site — public today; passcode and unlisted are not available ye
 camy canvas access set SITE MODE [flags]
 ```
 
+### Examples
+
+```
+camy canvas access set my-site public
+```
+
 ### Options
 
 ```

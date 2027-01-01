@@ -58,5 +58,5 @@ camy chat [MESSAGE] [flags]
 ### SEE ALSO
 
 * [camy](camy.md)	 - Camy in your terminal — the same agent, memory, and cloud computer you run at camy.ai
-* [camy chat attach](camy_chat_attach.md)	 - Re-join a paused or backgrounded turn (completes the fail-closed → approve → collect loop)
+* [camy chat attach](camy_chat_attach.md)	 - Rejoin a chat that stopped to ask, or that you left running
 
