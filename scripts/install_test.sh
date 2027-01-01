@@ -1,14 +1,13 @@
 #!/bin/sh
 # scripts/install_test.sh — exercises scripts/install.sh against a
-# fake local channel (a plain `python3 -m http.server` over 127.0.0.1, no TLS
-# — CAMY_DL_BASE's http:// branch clears --proto-pin for exactly this case).
-# No network access beyond loopback; safe in CI.
+# fake local channel (a plain `python3 -m http.server` over 127.0.0.1).
+# No network access beyond loopback.
 #
 #   sh scripts/install_test.sh
 #
 # Each numbered row below is one scenario the installer has to get right:
-# some are clean installs, most are malformed or hostile channel responses
-# that it must refuse. Row 12 checks the visible consequence of the atomic
+# some are clean installs, most are channel answers it must refuse.
+# Row 12 checks the visible consequence of the atomic
 # swap — no leftover .camy.* staging file after a success. The atomicity
 # itself is a property of rename(2) rather than of this script, and a
 # loopback harness cannot force the race that would test it, so no row
@@ -39,7 +38,7 @@ OS="$raw_os"
 VER="9.9.9"
 TARBALL="camy_${VER}_${OS}_${ARCH}.tar.gz"
 
-# With minisign installed (CI installs it), every fixture manifest is signed
+# With minisign installed, every fixture manifest is signed
 # with a throwaway key and the installer under test is a copy carrying that
 # key, so the signature path runs in every row; rows 16-18 cover its
 # failures. Without minisign the signature is mandatory, so the installer would
@@ -48,10 +47,9 @@ TARBALL="camy_${VER}_${OS}_${ARCH}.tar.gz"
 # with no minisign on the installer and pin the refusal, the https gate and the
 # opt-out.
 #
-# Those rows sign with minisign only, so the installer under test
-# carries no post-quantum key, whatever the shipped one holds: set_pq_pem
-# empties its MLDSA_PUB_PEM. Rows 31-38 give a copy a throwaway ML-DSA-65 key
-# (made with openssl where it has ML-DSA) and cover that path.
+# Those rows sign with minisign only, so the installer under test carries no
+# second key: set_pq_pem empties its MLDSA_PUB_PEM. Rows 31-38 give a copy a
+# throwaway key and cover that path.
 #
 # set_pq_pem SRC DEST PEM: SRC copied to DEST with MLDSA_PUB_PEM set to PEM
 # ("" for none). The value may span lines, so everything from the assignment
@@ -142,7 +140,7 @@ printf '<html><body>502 Bad Gateway</body></html>' > "$CHAN/r8/VERSION" # HTML-2
 # r9 deliberately reuses "good" (no VERSION file there) without a pin.
 # r10 reuses "good" too, WITH a pin — proves no VERSION round-trip.
 
-# r14: only the merged, unsigned index — the installer must not fall back to it
+# r14: only the merged index
 mkdir -p "$CHAN/r14" && cp "$CHAN/good/$TARBALL" "$CHAN/r14/"
 printf '%s  %s\n' "$HASH" "$TARBALL" > "$CHAN/r14/SHA256SUMS"
 # r15: the channel names a release older than the installer's floor
@@ -346,13 +344,11 @@ else
   FAIL=$((FAIL + 1))
 fi
 
-# rows 19-20 (CLI-UPDATE#3): CAMY_INSTALL_DIR is written into the shell rc
-# file, so a name that would run as code there — or a relative one — is
-# refused before anything is downloaded, and no rc file is touched.
+# rows 19-20: a CAMY_INSTALL_DIR that is not a plain absolute path is refused
+# before anything is downloaded, and no rc file is touched.
 inject_home="$WORK/home-19"
 mkdir -p "$inject_home"
-# Row 19's literal $(touch ...) is the attack under test: it reaches the installer
-# unexpanded, and the installer must refuse it, never run it.
+# Row 19's value reaches the installer unexpanded.
 # shellcheck disable=SC2016
 for row in '19-install-dir-shell-code:'"$WORK"'/bin$(touch '"$WORK"'/pwned-19)' '20-install-dir-relative:relative/bin'; do
   name=${row%%:*}
@@ -440,9 +436,7 @@ run_env "24-opt-out-tampered-tarball-fails" 1 "checksum verification FAILED" \
       CAMY_INSTALL_DIR="$WORK/install-24" CAMY_NO_MODIFY_PATH=1 CAMY_VERSION="$VER" \
       CAMY_REQUIRE_SIGNATURE=0
 
-# row 25: a non-https base is refused before anything is fetched: plain http to
-# a real host, a loopback look-alike with userinfo, a loopback look-alike
-# sub-domain, a non-numeric port, another scheme
+# row 25: a base that is not https is refused before anything is fetched
 for base in 'http://dl.example.invalid/stable' 'http://127.0.0.1@dl.example.invalid/stable' \
             'http://127.0.0.1:80@dl.example.invalid/stable' 'http://localhost.example.invalid/stable' \
             'http://127.0.0.1:8x/stable' 'ftp://dl.example.invalid/stable' 'dl.example.invalid/stable'; do
@@ -461,7 +455,7 @@ run_env "26-localhost-loopback-passes-the-gate" 0 "installed" \
   env PATH="$NOMS" CAMY_DL_BASE="http://localhost:$PORT/good" CAMY_INSTALL_DIR="$WORK/install-26b" \
       CAMY_NO_MODIFY_PATH=1 CAMY_VERSION="$VER" CAMY_REQUIRE_SIGNATURE=0
 
-# rows 27-28 (platform plan): which tarball each uname pair asks for. A fake
+# rows 27-28: which download each system and processor asks for. A fake
 # uname answers -s and -m from FAKE_UNAME_S / FAKE_UNAME_M; the channel holds
 # one tarball per released pair, so a wrong mapping fails at the download.
 FAKEU="$WORK/bin-fake-uname"
@@ -537,10 +531,8 @@ run_env "28-freebsd-sha256-wrong-digest-fails" 1 "checksum verification FAILED" 
   env PATH="$NOSUM" CAMY_DL_BASE="http://127.0.0.1:$PORT/r3" CAMY_INSTALL_DIR="$WORK/install-28b" \
       CAMY_NO_MODIFY_PATH=1 CAMY_VERSION="$VER" CAMY_REQUIRE_SIGNATURE=0
 
-# row 29: every download from the channel pins https, redirects
-# included, VERSION too, and the pin is set before the first of them. The
-# loopback suite above clears the pin (http), so the pin itself is read off
-# the source.
+# row 29: every download from the channel pins https, redirects included,
+# VERSION too, and the pin is set before the first of them.
 first_curl=$(grep -n 'curl -f.*DL_BASE/VERSION' "$INSTALLER" | head -1 | cut -d: -f1)
 pin_line=$(grep -n '^  proto_pin="--proto =https' "$INSTALLER" | head -1 | cut -d: -f1)
 # The channel downloads name DL_BASE or the download helper's literal "$2": the
@@ -633,6 +625,51 @@ path_row "30-zsh-full-path-is-kept" /bin/zsh .zshrc kept \
 # shellcheck disable=SC2016
 path_row "30-zsh-a-longer-folder-is-another-folder" /bin/zsh .zshrc added \
   'export PATH="$HOME/.local/bin.old:$HOME/.local/bin/tools:$PATH"'
+
+# row 31: bash on macOS reads the first of .bash_profile, .bash_login and
+# .profile, and no other. The PATH line goes into the one that is read, and a
+# file that would hide it is not made.
+bash_login_row() {
+  name="31-darwin-bash-$1"; have=$2; rc_rel=$3
+  home="$WORK/home-$name"
+  mkdir -p "$home/.local/bin"
+  for f in $have; do echo 'MINE=1' > "$home/$f"; done
+  out="$WORK/out-$name"
+  got_exit=0
+  env PATH="$FAKEU:$NOMS" FAKE_UNAME_S=Darwin FAKE_UNAME_M=arm64 HOME="$home" SHELL=/bin/bash \
+      CAMY_DL_BASE="http://127.0.0.1:$PORT/plat" CAMY_INSTALL_DIR="$home/.local/bin" \
+      CAMY_VERSION="$VER" CAMY_REQUIRE_SIGNATURE=0 \
+    sh "$INSTALLER" >"$out" 2>&1 || got_exit=$?
+  ok=1
+  [ "$got_exit" = 0 ] || ok=0
+  grep -qF "PATH added to ~/$rc_rel" "$out" || ok=0
+  for f in .bash_profile .bash_login .profile; do
+    lines=0
+    if [ -e "$home/$f" ]; then lines=$(grep -c '^# camy CLI (added by the installer)$' "$home/$f" || :); fi
+    if [ "$f" = "$rc_rel" ]; then
+      [ "$lines" = 1 ] || ok=0
+    else
+      [ "$lines" = 0 ] || ok=0
+    fi
+    case " $have " in
+      *" $f "*) grep -q '^MINE=1$' "$home/$f" || ok=0 ;;
+      *) if [ "$f" != "$rc_rel" ] && [ -e "$home/$f" ]; then ok=0; fi ;;
+    esac
+  done
+  if [ "$ok" = 1 ]; then
+    echo "  ok $name"
+    PASS=$((PASS + 1))
+  else
+    echo "  x $name: exit $got_exit, want the PATH line in ~/$rc_rel" >&2
+    sed 's/^/      | /' "$out" >&2
+    ls -A "$home" >&2
+    FAIL=$((FAIL + 1))
+  fi
+}
+bash_login_row keeps-profile ".profile" .profile
+bash_login_row keeps-bash-login ".bash_login .profile" .bash_login
+bash_login_row prefers-bash-profile ".bash_profile .bash_login .profile" .bash_profile
+bash_login_row makes-bash-profile "" .bash_profile
 
 # row 39: CAMY_VERSION set to something that is no version installs nothing.
 # Cleaned down to nothing it used to install the newest release instead.
@@ -733,9 +770,109 @@ else
   FAIL=$((FAIL + 1))
 fi
 
-# rows 31-38: the post-quantum signature.
-# row 31: every row above ran an installer with no ML-DSA key, and none of
-# them may have asked the channel for a .mldsa65: no key, no change.
+# rows 42-45. PATH holds only the tools ($NOMS) plus what each row
+# adds, so no camy of this host's is found and nothing outside $WORK is linked.
+
+# row 42: another camy earlier on PATH answers: it is named, with how to remove
+# it, and this terminal is never called ready.
+# shadow_row NAME SETUP FIRST WANT_GREP ENV...: SETUP runs in the fake home,
+# FIRST is the folder under it that PATH names before ~/.local/bin.
+shadow_row() {
+  name=$1; setup=$2; first=$3; want_grep=$4; shift 4
+  home="$WORK/home-$name"
+  mkdir -p "$home/$first" "$home/.local/bin"
+  (cd "$home" && HOME="$home" && eval "$setup")
+  run_env "$name" 0 "$want_grep" \
+    env PATH="$home/$first:$home/.local/bin:$NOMS" HOME="$home" SHELL=/bin/zsh ZDOTDIR="" \
+        CAMY_DL_BASE="http://127.0.0.1:$PORT/good" CAMY_VERSION="$VER" CAMY_REQUIRE_SIGNATURE=0 "$@"
+  if grep -qF "$home/$first/camy" "$out" && ! grep -qF "ready in this terminal" "$out"; then
+    echo "  ok $name: the other copy is named, and nothing says ready"
+    PASS=$((PASS + 1))
+  else
+    echo "  x $name: the other copy is not named, or the terminal is called ready" >&2
+    sed 's/^/      | /' "$out" >&2
+    FAIL=$((FAIL + 1))
+  fi
+}
+OLD='printf "#!/bin/sh\necho old\n" >old/camy; chmod 755 old/camy'
+shadow_row "42-own-copy-shadows" "$OLD" old "first on your PATH"
+shadow_row "42-brew-copy-shadows" \
+  'mkdir -p Cellar/camy/1/bin; printf "#!/bin/sh\n" >Cellar/camy/1/bin/camy; chmod 755 Cellar/camy/1/bin/camy; ln -s ../Cellar/camy/1/bin/camy old/camy' \
+  old "brew uninstall camy"
+shadow_row "42-npm-copy-shadows" \
+  'mkdir -p lib/node_modules/@camy/cli/bin; printf "#!/bin/sh\n" >lib/node_modules/@camy/cli/bin/camy.js; chmod 755 lib/node_modules/@camy/cli/bin/camy.js; ln -s ../lib/node_modules/@camy/cli/bin/camy.js old/camy' \
+  old "npm uninstall -g @camy/cli"
+shadow_row "42-pip-copy-shadows" \
+  'mkdir -p env/lib/python3.13/site-packages/camy-1.dist-info; printf "#!/bin/sh\n" >env/bin/camy; chmod 755 env/bin/camy' \
+  env/bin "pip uninstall camy"
+shadow_row "42-shadows-with-no-path-change" "$OLD" old "another camy answers first" CAMY_NO_MODIFY_PATH=1
+
+# row 43: macOS older than 13 is told before anything is fetched or replaced.
+# A fake sw_vers answers FAKE_MACOS.
+FAKEM="$WORK/bin-fake-sw-vers"
+mkdir -p "$FAKEM"
+# shellcheck disable=SC2016 # the fake sw_vers reads FAKE_MACOS when it runs
+printf '#!/bin/sh\necho "$FAKE_MACOS"\n' > "$FAKEM/sw_vers"
+chmod 755 "$FAKEM/sw_vers"
+# mac_row NAME VERSION WANT_EXIT WANT_GREP: ~/camy starts as "old"
+mac_row() {
+  name=$1
+  mkdir -p "$WORK/install-$name"
+  echo old > "$WORK/install-$name/camy"
+  run_env "$name" "$3" "$4" \
+    env PATH="$FAKEM:$FAKEU:$NOMS" FAKE_UNAME_S=Darwin FAKE_UNAME_M=arm64 FAKE_MACOS="$2" \
+        CAMY_DL_BASE="http://127.0.0.1:$PORT/plat" CAMY_INSTALL_DIR="$WORK/install-$name" \
+        CAMY_NO_MODIFY_PATH=1 CAMY_VERSION="$VER" CAMY_REQUIRE_SIGNATURE=0
+}
+log_before=$(wc -l < "$WORK/server.log")
+mac_row "43-macos-12-refused" 12.7.6 1 "camy needs macOS 13 or later, so nothing was installed"
+if [ "$(cat "$WORK/install-43-macos-12-refused/camy")" = old ] &&
+   ! tail -n +$((log_before + 1)) "$WORK/server.log" | grep -q "GET /plat/"; then
+  echo "  ok 43-macos-12-refused: nothing fetched, the old camy is untouched"
+  PASS=$((PASS + 1))
+else
+  echo "  x 43-macos-12-refused: fetched or replaced something" >&2
+  FAIL=$((FAIL + 1))
+fi
+mac_row "43-macos-13-installs" 13.0 0 "installed"
+mac_row "43-macos-27-installs" 27.0 0 "installed"
+
+# row 44: a binary that cannot run is never swapped in
+mkdir -p "$CHAN/r44" "$WORK/payload-44" "$WORK/install-44"
+printf '#!/bin/sh\nexit 1\n' > "$WORK/payload-44/camy"
+chmod 755 "$WORK/payload-44/camy"
+tar -C "$WORK/payload-44" -czf "$CHAN/r44/$TARBALL" camy
+H44=$(shasum -a 256 "$CHAN/r44/$TARBALL" 2>/dev/null | awk '{print $1}')
+[ -n "$H44" ] || H44=$(sha256sum "$CHAN/r44/$TARBALL" | awk '{print $1}')
+printf '%s  %s\n' "$H44" "$TARBALL" > "$CHAN/r44/SHA256SUMS-$VER"
+echo old > "$WORK/install-44/camy"
+run_env "44-binary-that-cannot-run" 1 "can't run on this computer" \
+  env PATH="$NOMS" CAMY_DL_BASE="http://127.0.0.1:$PORT/r44" CAMY_INSTALL_DIR="$WORK/install-44" \
+      CAMY_NO_MODIFY_PATH=1 CAMY_VERSION="$VER" CAMY_REQUIRE_SIGNATURE=0
+if [ "$(cat "$WORK/install-44/camy")" = old ] &&
+   [ -z "$(find "$WORK/install-44" -name '.camy.*')" ]; then
+  echo "  ok 44-binary-that-cannot-run: the old camy is untouched"
+  PASS=$((PASS + 1))
+else
+  echo "  x 44-binary-that-cannot-run: the old camy was replaced, or a staging file stayed" >&2
+  FAIL=$((FAIL + 1))
+fi
+
+# row 45: a folder named camy in the way is an error, and nothing goes into it
+mkdir -p "$WORK/install-45/camy"
+run_env "45-folder-in-the-way" 1 "is a folder, so nothing was installed" \
+  env PATH="$NOMS" CAMY_DL_BASE="http://127.0.0.1:$PORT/good" CAMY_INSTALL_DIR="$WORK/install-45" \
+      CAMY_NO_MODIFY_PATH=1 CAMY_VERSION="$VER" CAMY_REQUIRE_SIGNATURE=0
+if [ -z "$(ls -A "$WORK/install-45/camy")" ]; then
+  echo "  ok 45-folder-in-the-way: the folder is still empty"
+  PASS=$((PASS + 1))
+else
+  echo "  x 45-folder-in-the-way: something was moved into it" >&2
+  FAIL=$((FAIL + 1))
+fi
+
+# rows 31-38: the second release signature.
+# row 31: no row above may have asked the channel for a .mldsa65.
 if grep -qF '.mldsa65' "$WORK/server.log"; then
   echo "  x 31-no-pq-key-fetches-no-mldsa65: an installer with no MLDSA_PUB_PEM asked for one" >&2
   grep -F '.mldsa65' "$WORK/server.log" | sed 's/^/      | /' >&2
@@ -745,12 +882,9 @@ else
   PASS=$((PASS + 1))
 fi
 
-# Rows 32-38 need the signature path, so minisign. A real throwaway ML-DSA-65
-# key is made with openssl where it has ML-DSA (3.5 or later, not LibreSSL);
-# without it rows 32 and 34-36, which verify a real signature, are skipped,
-# and the rest run with a stand-in key they never reach openssl with.
-# pq_sign KEY FILE CONTEXT writes FILE.mldsa65 in the shape the release signer
-# writes: the raw signature, pure ML-DSA over the file's bytes, with CONTEXT.
+# Rows 32-38 need minisign. A throwaway key is made with openssl where it
+# can; without it the rows that verify a real signature are skipped.
+# pq_sign KEY FILE CONTEXT writes FILE.mldsa65.
 pq_sign() {
   openssl pkeyutl -sign -inkey "$1" -rawin -in "$2" -out "$2.mldsa65" -pkeyopt "context-string:$3" >/dev/null 2>&1
 }
@@ -785,8 +919,7 @@ if [ -n "$SIGN" ]; then
     pq_sign "$WORK/pq-other.key" "$CHAN/pq-foreign/SHA256SUMS-$VER" camy-release-v1
     pq_dir pq-context
     pq_sign "$WORK/pq.key" "$CHAN/pq-context/SHA256SUMS-$VER" camy-release-v2
-    # a manifest minisign signed, beside an ML-DSA signature over other bytes
-    # (the good manifest): the minisign check passes and this one must not
+    # a second signature over other bytes must not pass
     mkdir -p "$CHAN/pq-bytes" && cp "$CHAN/good/$TARBALL" "$CHAN/pq-bytes/"
     { cat "$CHAN/good/SHA256SUMS-$VER"; cat "$CHAN/good/SHA256SUMS-$VER"; } > "$CHAN/pq-bytes/SHA256SUMS-$VER"
     sign_manifest "$CHAN/pq-bytes/SHA256SUMS-$VER"
@@ -800,8 +933,7 @@ if [ -n "$SIGN" ]; then
   if [ -n "$PQ" ]; then
     run_case "32-pq-both-signatures-verified" pq-good "$VER" 0 "signature and checksum verified"
   fi
-  # with a key set, a missing .mldsa65 is refused like a missing .minisig,
-  # before openssl is even asked
+  # with a key set, a missing .mldsa65 is refused
   run_case "33-pq-signature-missing" pq-missing "$VER" 1 "release signature is missing"
   if [ -n "$PQ" ]; then
     run_case "34-pq-foreign-key"      pq-foreign "$VER" 1 "not signed by camy's release key"
@@ -811,8 +943,7 @@ if [ -n "$SIGN" ]; then
     echo "  -- 32, 34-36 post-quantum rows skipped: this host's openssl can't make ML-DSA-65 signatures"
   fi
 
-  # row 37: an openssl with no ML-DSA (here: none on PATH) installs on the
-  # minisign check; the post-quantum signature must still be on the channel
+  # row 37: an openssl that cannot check the second signature
   NOSSL="$WORK/bin-no-openssl"
   mkdir -p "$NOSSL"
   for tool in awk basename cat chmod cp cut curl date dirname env find grep gzip head id ln ls minisign mkdir mktemp mv readlink rm rmdir sed sh shasum sha256sum sleep sort tail tar tr uname wc; do
@@ -826,8 +957,7 @@ if [ -n "$SIGN" ]; then
     env PATH="$NOSSL" CAMY_DL_BASE="http://127.0.0.1:$PORT/pq-missing" CAMY_INSTALL_DIR="$WORK/install-37b" \
         CAMY_NO_MODIFY_PATH=1 CAMY_VERSION="$VER"
 
-  # row 38: the CAMY_REQUIRE_SIGNATURE=0 opt-out skips this signature as it
-  # skips the minisign one, and never asks for it
+  # row 38: the CAMY_REQUIRE_SIGNATURE=0 opt-out skips this signature too
   log_before=$(wc -l < "$WORK/server.log")
   run_env "38-pq-opt-out-skips-it" 0 "signature NOT checked" \
     env CAMY_DL_BASE="http://127.0.0.1:$PORT/pq-optout" CAMY_INSTALL_DIR="$WORK/install-38" \

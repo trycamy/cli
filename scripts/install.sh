@@ -10,6 +10,8 @@
 #     release's SHA256SUMS, then staged INSIDE the install dir and swapped
 #     in with a same-directory rename — the only genuinely atomic mv
 #   - no sudo: installs to ~/.local/bin (override: CAMY_INSTALL_DIR)
+#   - nothing is replaced on a Mac older than macOS 13, or when the downloaded
+#     binary can't run here
 #
 # Making `camy` work IMMEDIATELY: a curl|sh child can never modify the
 # parent shell's environment (OS design — rustup/uv share the constraint),
@@ -37,34 +39,18 @@
 # the camy release public key built into this script; the tarball's SHA-256 is
 # then checked against that manifest. minisign must be installed: without it
 # (and without the explicit CAMY_REQUIRE_SIGNATURE=0) the install is refused
-# before anything is downloaded. The channel's VERSION is refused when it
-# names something older than this installer knows, so a rolled-back channel
-# cannot steer a fresh install onto an old release. Once MLDSA_PUB_PEM below
-# holds a key, the manifest's post-quantum signature must be on the channel
-# too, and is verified wherever openssl can (OpenSSL 3.5 or later). See
-# docs/verifying-releases.md in github.com/trycamy/cli.
+# before anything is downloaded. A release older than this installer knows is
+# refused unless you pin it. See docs/verifying-releases.md in
+# github.com/trycamy/cli.
 set -eu
 
 # The minisign public key every camy release manifest is signed with. It is
-# the same key published in docs/verifying-releases.md and compiled into the
-# camy binary for `camy update`; rotate all of them together.
+# also in docs/verifying-releases.md.
 MINISIGN_PUB="RWT7bpmBcMfiVQvo6BbIeVDh7f9B8WbapvOEBzs7TxhSkLsjlySfxXG6"
-# The post-quantum (ML-DSA-65, FIPS 204) public key the release manifest is
-# also signed with, as a PEM "PUBLIC KEY" block: the same key that is compiled
-# into the camy binary for `camy update`, so rotate them together. Empty until
-# that key exists, and while it is empty nothing below changes. minisign's Ed25519 falls to a
-# large enough quantum computer and ML-DSA does not, so the two are an AND:
-# with a key here, SHA256SUMS-<version>.mldsa65 must be on the channel like
-# the .minisig, and it must verify wherever openssl has ML-DSA. Where it has
-# not, the install rests on the minisign check, which stays mandatory either
-# way.
+# A second release signature, checked when a key is set here.
 MLDSA_PUB_PEM=""
-# The oldest release the channel may name. A rolled-back VERSION passes every
-# checksum and signature check, because the older release is genuine; this
-# floor is what refuses it. It is the PREVIOUS release, not the one shipping:
-# the publish job uploads this script a moment before it flips VERSION, and
-# the floor must not refuse the version still current in that moment.
-MIN_VERSION="1.0.7"
+# The oldest release this script installs unless you pin one.
+MIN_VERSION="1.0.8"
 
 # ── terminal colors ────────────────────────────────────────────────────────
 # Color is only ever put on individual words (the "camy" wordmark, a
@@ -98,13 +84,8 @@ version_below() {
     exit 1 }'
 }
 
-# require_minisign: the signature check is mandatory. Without minisign (and
-# without the explicit CAMY_REQUIRE_SIGNATURE=0 opt-out) nothing is
-# downloaded. Fetching a pinned minisign build is deliberately not done: a
-# verifier pulled over the network is only as trustworthy as the per-platform
-# SHA-256s embedded in this script, and those need a reviewed pin (see
-# RELEASING.md) rather than a guess; refusing is the safe default.
-# Sets SIG_REQUIRED=1, or "" under the explicit opt-out.
+# require_minisign: without minisign nothing is downloaded, unless you set
+# CAMY_REQUIRE_SIGNATURE=0. Sets SIG_REQUIRED=1, or "" under that opt-out.
 require_minisign() {
   SIG_REQUIRED=1
   if [ "${CAMY_REQUIRE_SIGNATURE:-}" = "0" ]; then
@@ -115,11 +96,7 @@ require_minisign() {
     fail "minisign isn't installed, and camy won't install a release it can't verify. Install minisign (macOS: brew install minisign · Debian/Ubuntu: apt install minisign · other: https://jedisct1.github.io/minisign/) and run this again. To skip the signature check anyway, set CAMY_REQUIRE_SIGNATURE=0 (discouraged: the install is then protected by TLS and a checksum only)."
 }
 
-# check_dl_base: CAMY_DL_BASE must be https. The one exception is a loopback
-# address, which never crosses a network (a local mirror, the installer's own
-# test suite). The authority is parsed rather than prefix-matched so that
-# "http://127.0.0.1@evil.example/" or "http://localhost.evil.example/" cannot
-# pass for a loopback host.
+# check_dl_base: CAMY_DL_BASE must be https, or http on this computer only.
 check_dl_base() {
   base_msg="CAMY_DL_BASE must be an https:// address (plain http is accepted only for 127.0.0.1, localhost or [::1]) — refusing to download over an unencrypted connection"
   case "$1" in
@@ -169,18 +146,12 @@ openssl_mldsa() {
   openssl list -signature-algorithms 2>/dev/null | grep -qF 'ML-DSA-65'
 }
 
-# verify_pq_signature MANIFEST URL-OF-MLDSA65: the post-quantum half of the
-# release signature. Nothing happens while MLDSA_PUB_PEM is empty,
-# or under the CAMY_REQUIRE_SIGNATURE=0 opt-out. Otherwise the signature must
-# be on the channel, exactly as the .minisig must, and where openssl has
-# ML-DSA it must verify with the release context string (the same one
-# `camy update` checks). Where openssl has no ML-DSA, the
-# minisign check above is what the install rests on.
+# verify_pq_signature MANIFEST URL-OF-MLDSA65: checks the second release
+# signature when a key is set above and openssl can verify it.
 verify_pq_signature() {
   [ -n "$SIG_REQUIRED" ] || return 0
   [ -n "$MLDSA_PUB_PEM" ] || return 0
-  # A real signature is 3309 bytes; the cap is camy update's (8 KiB), so a
-  # hostile mirror cannot stream more than that into the temp dir.
+  # A signature is small, so the download is capped.
   # shellcheck disable=SC2086
   curl -fsSL --retry 2 --retry-delay 1 --max-filesize 8192 $proto_pin -o "$1.mldsa65" "$2" || \
     fail "the release signature is missing — refusing to install unverified binaries"
@@ -195,10 +166,8 @@ main() {
   DL_BASE="${CAMY_DL_BASE:-https://dl.camy.sh/stable}"
   check_dl_base "$DL_BASE"
   INSTALL_DIR="${CAMY_INSTALL_DIR:-$HOME/.local/bin}"
-  # CLI-UPDATE#3: the directory is written into your shell's rc file inside
-  # double quotes, where a quote, $, backtick or backslash in its name would
-  # run as code in every later shell — and a relative one would mean a
-  # different place in every directory you open a terminal in.
+  # The folder's name goes into your shell's rc file, so only a plain absolute
+  # path is taken.
   case "$INSTALL_DIR" in
     /*) ;;
     *) fail "CAMY_INSTALL_DIR must be an absolute path" ;;
@@ -207,20 +176,15 @@ main() {
     *[\"\$\`\\]*|*"
 "*) fail "CAMY_INSTALL_DIR can't contain a quote, \$, a backtick, a backslash or a line break" ;;
   esac
+  # mv would move the new binary INTO a folder of that name and call it done
+  [ ! -d "$INSTALL_DIR/camy" ] || \
+    fail "$INSTALL_DIR/camy is a folder, so nothing was installed. Move or rename it, then run this again."
   require_minisign
-  # https is pinned, redirects included, on EVERY download from the channel:
-  # VERSION too (it names the release whose tarball and signed manifest are
-  # then fetched, so a downgraded or redirected VERSION steers the install).
-  # check_dl_base already refused every http base but a loopback one, which
-  # cannot be intercepted and may not speak TLS (a local mirror, the
-  # installer's own test suite).
+  # Every download from the channel uses https, redirects included.
   proto_pin="--proto =https --proto-default https --proto-redir =https"
   case "$DL_BASE" in http://*) proto_pin="" ;; esac
-  # the channel's VERSION file names the current release. CAMY_VERSION is the
-  # ONE escape hatch (air-gapped mirrors, pinning a known-good build); there is
-  # no other fallback, because a version we made up is worse than no install.
-  # A pin that is not a version stops here: cleaned down to nothing it used to
-  # read as no pin at all, and the newest release was installed instead.
+  # The channel's VERSION file names the current release; CAMY_VERSION pins
+  # another. A pin that is not a version stops here.
   VERSION=${CAMY_VERSION:-}
   VERSION=${VERSION#v}
   if [ -n "${CAMY_VERSION:-}" ]; then
@@ -242,12 +206,13 @@ main() {
       *) fail "couldn't read the latest version from $DL_BASE/VERSION — check your connection and retry, or pin one:
      curl -fsSL https://camy.ai/cli/install.sh | CAMY_VERSION=x.y.z sh" ;;
     esac
-    # a deliberate CAMY_VERSION pin is the user's call and skips this floor
+    # a CAMY_VERSION pin is your own choice
     if version_below "$VERSION" "$MIN_VERSION"; then
       fail "the channel offered v$VERSION, older than the v$MIN_VERSION this installer knows — refusing (a rolled-back mirror? retry later, or pin a version deliberately with CAMY_VERSION)"
     fi
   fi
 
+  OTHER=""
   os=$(uname -s | tr '[:upper:]' '[:lower:]')
   arch=$(uname -m)
   uname_m=$arch
@@ -266,12 +231,12 @@ main() {
     ppc64le|s390x|riscv64)      ;;
     *) fail "unsupported architecture '$arch'" ;;
   esac
-  # Only the pairs the release builds (.goreleaser.yaml): asking the channel
-  # for any other would end in a 404 that reads like a network fault.
+  # Only the systems camy is released for.
   case "$os/$arch" in
     darwin/arm64|darwin/amd64|linux/*|freebsd/arm64|freebsd/amd64) ;;
     *) fail "unsupported architecture '$uname_m'" ;;
   esac
+  [ "$os" != darwin ] || require_macos13
 
   say ""
   say "  $WM ${LATTE}— installing v$VERSION${R}"
@@ -280,8 +245,7 @@ main() {
   tarball="camy_${VERSION}_${os}_${arch}.tar.gz"
   tmp=$(mktemp -d "${TMPDIR:-/tmp}/camy-install.XXXXXX")
   trap 'rm -rf "$tmp"' EXIT
-  # Ctrl-C or a kill ends the install. A trap that only cleaned up let the
-  # script go on after it, with its temp dir gone. exit runs the EXIT trap.
+  # Ctrl-C or a kill ends the install; exit runs the EXIT trap.
   trap 'exit 129' HUP
   trap 'exit 130' INT
   trap 'exit 143' TERM
@@ -293,8 +257,7 @@ main() {
   # shellcheck disable=SC2086
   curl -fL $bar --retry 2 --retry-delay 1 $proto_pin -o "$tmp/$tarball" "$DL_BASE/$tarball" || \
     fail "download failed — is $DL_BASE reachable?"
-  # The manifest is the release's own SHA256SUMS-<version>: the exact bytes
-  # the release signed, never the merged index, which nothing signs.
+  # The manifest is the release's own SHA256SUMS-<version>.
   manifest="SHA256SUMS-$VERSION"
   # shellcheck disable=SC2086
   curl -fsSL --retry 2 --retry-delay 1 $proto_pin -o "$tmp/$manifest" "$DL_BASE/$manifest" || \
@@ -302,17 +265,7 @@ main() {
   verify_signature "$tmp/$manifest" "$DL_BASE/$manifest.minisig"
   verify_pq_signature "$tmp/$manifest" "$DL_BASE/$manifest.mldsa65"
 
-  # Verify by computing our own digest and comparing strings — never by a
-  # tool's `-c` exit code. Darwin ships its own /sbin/sha256sum (not GNU
-  # coreutils) which answers a malformed checksum line with "WARNING: 1 line
-  # is improperly formatted" and exit 0 — zero files verified, reported as
-  # success. Trusting that exit code would turn a truncated or CRLF-mangled
-  # SHA256SUMS into a silent pass on macOS, so this script never asks.
-  # awk exact-field match (not grep) so the '.'s in the filename can't act as
-  # regex wildcards and a binary-mode '*name' marker still matches; sort -u
-  # collapses the duplicate lines a hand-merged SHA256SUMS can carry, while
-  # two DISAGREEING entries survive as two lines, which the hex-only check
-  # and the 64-character length check below both reject.
+  # Compare the digests ourselves; no usable checksum line means no install.
   want=$(awk -v f="$tarball" '$2 == f || $2 == "*" f { print tolower($1) }' "$tmp/$manifest" | sort -u)
   case "$want" in *[!0-9a-f]*|"") want="" ;; esac
   [ "${#want}" -eq 64 ] || \
@@ -335,19 +288,15 @@ main() {
   tar -xzf "$tmp/$tarball" -C "$tmp" || fail "couldn't unpack $tarball"
   [ -f "$tmp/camy" ] || fail "no camy binary in $tarball — not installing"
   mkdir -p "$INSTALL_DIR" || fail "can't create $INSTALL_DIR"
-  # Stage INSIDE INSTALL_DIR (never $tmp — tmpfs /tmp on a different device
-  # from $HOME is the Linux default, and mv across devices degrades to a
-  # non-atomic copy-then-unlink) so the swap is a same-directory rename(2).
-  # On Linux it also sidesteps ETXTBSY: rename over a running camy is fine,
-  # write onto one is not (macOS does not enforce this). chmod runs BEFORE the
-  # rename so the binary is never observable at its final name
-  # half-permissioned. 0755 explicitly, not `chmod +x`: mktemp creates 0600
-  # and `+x` is masked by umask, which would ship 0700 under umask 077 and
-  # break every other user of a shared prefix.
+  # Stage inside INSTALL_DIR so the swap is a same-directory rename, with the
+  # mode set before it.
   newbin=$(mktemp "$INSTALL_DIR/.camy.XXXXXX") || fail "can't write to $INSTALL_DIR — check permissions"
   trap 'rm -rf "$tmp"; rm -f "$newbin"' EXIT
   cp "$tmp/camy" "$newbin" || fail "couldn't stage the binary in $INSTALL_DIR"
   chmod 0755 "$newbin"
+  # before the swap, so a binary that can't start never replaces one that does
+  can_run "$newbin" || \
+    fail "the downloaded camy can't run on this computer, so nothing was installed or replaced."
   mv -f "$newbin" "$INSTALL_DIR/camy"   # same directory: rename(2), atomic
   newbin=""
   home_disp=$INSTALL_DIR
@@ -388,8 +337,75 @@ main() {
   configure_path "$INSTALL_DIR"
 
   say ""
-  say "  $ARR try:  ${RUST}camy${R}"
+  try=camy
+  [ -z "$OTHER" ] || try="$INSTALL_DIR/camy"
+  say "  $ARR try:  ${RUST}$try${R}"
   say ""
+}
+
+# require_macos13: the camy binary needs macOS 13 or later, so an older Mac
+# is told before anything is downloaded or replaced. SYSTEM_VERSION_COMPAT=0
+# because a shell that sets it to 1 is told 10.16 on every newer macOS. With
+# no sw_vers, or an answer that is no version, the run of the staged binary
+# before the swap is what decides.
+require_macos13() {
+  command -v sw_vers >/dev/null 2>&1 || return 0
+  mac=$(SYSTEM_VERSION_COMPAT=0 sw_vers -productVersion 2>/dev/null) || return 0
+  major=${mac%%.*}
+  case "$major" in ""|*[!0-9]*) return 0 ;; esac
+  [ "$major" -ge 13 ] || \
+    fail "camy needs macOS 13 or later, so nothing was installed on this Mac (it runs macOS $mac)."
+}
+
+# can_run FILE: true when FILE starts on this computer. It gets an empty home
+# of its own, so no setting of the person's can fail it and it writes nothing
+# of theirs.
+can_run() {
+  HOME="$tmp/home" XDG_CONFIG_HOME="$tmp/home" XDG_STATE_HOME="$tmp/home" \
+  XDG_CACHE_HOME="$tmp/home" XDG_DATA_HOME="$tmp/home" \
+  CAMY_NO_UPDATE_CHECK=1 CAMY_NO_UPDATE_NOTE=1 "$1" version </dev/null >/dev/null 2>&1
+}
+
+# shadowing_camy DIR: sets $OTHER to the camy that answers in this shell when
+# it is not the one just installed in DIR (nor a link to it, nor the same
+# bytes).
+shadowing_camy() {
+  OTHER=""
+  hash -r 2>/dev/null || true
+  found=$(command -v camy 2>/dev/null) || return 1
+  [ "$found" != "$1/camy" ] || return 1
+  [ "$(readlink "$found" 2>/dev/null)" != "$1/camy" ] || return 1
+  if cmp -s "$found" "$1/camy" 2>/dev/null; then return 1; fi
+  OTHER=$found
+}
+
+# removal_cmd FILE: the command that removes the camy at FILE when Homebrew,
+# npm or a Python tool put it there, or nothing.
+removal_cmd() {
+  to=$(readlink "$1" 2>/dev/null) || to=""
+  case "$1 $to" in
+    */Cellar/*) echo "brew uninstall camy" ;;
+    */node_modules/@camy/*) echo "npm uninstall -g @camy/cli" ;;
+    */pipx/*) echo "pipx uninstall camy" ;;
+    */uv/tools/*) echo "uv tool uninstall camy" ;;
+    *)
+      for record in "${1%/*}"/../lib/python*/site-packages/camy-*.dist-info; do
+        if [ -d "$record" ]; then echo "pip uninstall camy"; return 0; fi
+      done
+      ;;
+  esac
+}
+
+# say_shadowed DIR: this terminal would run $OTHER, so say that in place of
+# "ready", with the way to remove it.
+say_shadowed() {
+  row "$ARR" "another camy answers first" "$OTHER"
+  how=$(removal_cmd "$OTHER")
+  if [ -n "$how" ]; then
+    row "$DIMI" "" "to remove it: $how"
+  else
+    row "$DIMI" "" "remove it, or put $1 first on your PATH"
+  fi
 }
 
 # link_now makes `camy` resolvable in EVERY ALREADY-OPEN terminal by
@@ -452,12 +468,13 @@ names_dir() {
 # configure_path wires camy onto the PATH twice over: a symlink into an
 # already-on-PATH dir for THIS terminal (link_now), and one guarded,
 # idempotent rc line for machines without such a dir. CAMY_NO_MODIFY_PATH=1
-# keeps hands off both rc files and symlinks (CI / self-managed PATHs).
+# keeps hands off both rc files and symlinks (for a PATH you manage yourself).
 configure_path() {
   dir="$1"
 
   if [ "${CAMY_NO_MODIFY_PATH:-}" = "1" ]; then
     row "$ARR" "add to PATH yourself" "export PATH=\"$dir:\$PATH\""
+    if shadowing_camy "$dir"; then say_shadowed "$dir"; fi
     return 0
   fi
 
@@ -469,6 +486,9 @@ configure_path() {
       now_note="linked via $LINKED"
     fi
   fi
+  # whatever the link did, another camy earlier on PATH may still answer
+  shadowed=""
+  if shadowing_camy "$dir"; then shadowed=1; fi
 
   # the rc line covers future shells on machines where no linkable dir exists
   disp="$dir"
@@ -478,7 +498,14 @@ configure_path() {
     zsh)  rc="${ZDOTDIR:-$HOME}/.zshrc"; line="export PATH=\"$disp:\$PATH\"" ;;
     bash)
       case "$os" in
-        darwin) rc="$HOME/.bash_profile" ;;  # Terminal.app runs a login shell
+        darwin)
+          # Terminal.app runs a login shell, and bash reads only the first of
+          # these that exists.
+          rc="$HOME/.bash_profile"
+          for f in "$HOME/.bash_profile" "$HOME/.bash_login" "$HOME/.profile"; do
+            if [ -f "$f" ]; then rc=$f; break; fi
+          done
+          ;;
         *)      rc="$HOME/.bashrc" ;;
       esac
       line="export PATH=\"$disp:\$PATH\""
@@ -494,24 +521,28 @@ configure_path() {
   # shellcheck disable=SC2088 # display text, not a path — see above.
   case "$rc" in "$HOME"/*) rc_disp="~/${rc#"$HOME"/}" ;; esac
 
-  # Only a live line that sets PATH counts. A bare mention
-  # of the folder anywhere used to — the stock oh-my-zsh .zshrc carries it in
-  # a commented-out export — and then nothing was written, so on a Mac where
-  # link_now found no folder already on PATH the next terminal had no camy.
-  # The folder counts however the line spells it: $HOME, ${HOME}, ~ or in full.
-  # Matching the one spelling this script writes added a second line beside
-  # one written any other way.
+  # Only a live line that sets PATH counts, however it spells the folder:
+  # $HOME, ${HOME}, ~ or in full.
   if [ -f "$rc" ] && grep -v '^[[:space:]]*#' "$rc" 2>/dev/null | names_dir "$dir" \
        | grep -E '(^|[^A-Za-z0-9_])(PATH|path)[+]?=|fish_add_path|set[[:space:]].*PATH' >/dev/null 2>&1; then
-    row "$OKM" "ready in this terminal" "$now_note · PATH kept in $rc_disp"
+    if [ -n "$shadowed" ]; then
+      say_shadowed "$dir"
+    else
+      row "$OKM" "ready in this terminal" "$now_note · PATH kept in $rc_disp"
+    fi
     return 0
   fi
   mkdir -p "$(dirname "$rc")" 2>/dev/null || true
   if printf '\n# camy CLI (added by the installer)\n%s\n' "$line" >>"$rc" 2>/dev/null; then
-    row "$OKM" "ready in this terminal" "$now_note · PATH added to $rc_disp"
+    if [ -n "$shadowed" ]; then
+      row "$OKM" "PATH added to" "$rc_disp, open a new terminal to use this one"
+    else
+      row "$OKM" "ready in this terminal" "$now_note · PATH added to $rc_disp"
+    fi
   else
     row "$ARR" "add to PATH yourself" "export PATH=\"$dir:\$PATH\""
   fi
+  if [ -n "$shadowed" ]; then say_shadowed "$dir"; fi
 }
 
 main "$@"
