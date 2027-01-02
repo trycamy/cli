@@ -174,9 +174,19 @@ Anything risky pauses for a human. The pause is the safety model, not a setting.
 stdout is data. stderr is everything else. `--json` on any command, `--jq`
 and `--template` built in, streams as NDJSON. Exit codes, frozen for 1.x:
 
-| `0` | `1` | `2` | `3` | `4` | `5` | `6` | `7` | `8` | `131` | `255` |
-| :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
-| ok | runtime | usage | auth | waiting for your approval | rate limited | plan | unavailable | you said no, and nothing was done | quit (SIGQUIT) | `vm exec` itself failed |
+| Code | Meaning |
+| :-- | :-- |
+| `0` | ok |
+| `1` | runtime |
+| `2` | usage |
+| `3` | auth |
+| `4` | waiting for your approval |
+| `5` | rate limited |
+| `6` | plan |
+| `7` | unavailable |
+| `8` | you said no, and nothing was done |
+| `131` | quit (SIGQUIT) |
+| `255` | `vm exec` itself failed |
 
 ```bash
 camy inbox --needs-you --json --jq '.[].subject'
